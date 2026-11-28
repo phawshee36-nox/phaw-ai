@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="my">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#17111f">
+  <meta name="description" content="Phaw AI — ကိုယ်ပိုင် AI လက်ထောက်">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>Phaw AI</title>
+  <style>
+    :root{--bg:#100d16;--panel:#1b1623;--panel2:#251d30;--line:#382b47;--purple:#a879d5;--purple2:#d5b4f0;--text:#f5effa;--muted:#b8aabd;--danger:#d9778b;--good:#78c6a3}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans Myanmar",sans-serif}
+    button,input,textarea{font:inherit} button{cursor:pointer}
+    .app{max-width:760px;margin:auto;min-height:100dvh;padding:env(safe-area-inset-top) 14px calc(82px + env(safe-area-inset-bottom))}
+    header{display:flex;align-items:center;gap:12px;padding:18px 4px 14px;position:sticky;top:0;background:rgba(16,13,22,.94);backdrop-filter:blur(12px);z-index:4}
+    .logo{width:46px;height:46px;border-radius:16px;background:linear-gradient(145deg,#6c438d,#bd8de0);display:grid;place-items:center;font-size:25px}
+    h1{font-size:19px;margin:0} .sub{font-size:12px;color:var(--muted);margin-top:3px}.status{margin-left:auto;font-size:11px;color:var(--good);border:1px solid #315d4d;padding:5px 9px;border-radius:20px}
+    .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:4px 0 15px}
+    .tab{border:1px solid var(--line);background:var(--panel);color:var(--muted);padding:10px 4px;border-radius:13px;font-size:12px}
+    .tab.active{background:#352543;color:var(--purple2);border-color:var(--purple)}
+    .view{display:none}.view.active{display:block}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:15px;margin-bottom:12px}
+    .welcome{background:linear-gradient(135deg,#30213e,#1b1623);padding:19px}
+    .welcome h2{margin:0 0 8px;font-size:21px;color:var(--purple2)} p{line-height:1.6}
+    .muted{color:var(--muted);font-size:13px}.section-title{font-weight:700;margin:7px 2px 10px}
+    .quick{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.quick button{background:var(--panel2);border:1px solid var(--line);border-radius:14px;color:var(--text);padding:13px;text-align:left}
+    .quick b{display:block;margin-bottom:4px}.quick span{font-size:12px;color:var(--muted)}
+    .messages{display:flex;flex-direction:column;gap:10px;min-height:180px;max-height:48dvh;overflow:auto;padding:4px 0 12px}
+    .bubble{max-width:88%;padding:11px 13px;border-radius:16px;white-space:pre-wrap;line-height:1.5;font-size:14px}
+    .bot{background:var(--panel2);border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:5px}
+    .user{background:#573a70;align-self:flex-end;border-bottom-right-radius:5px}
+    .compose{display:flex;gap:8px;position:sticky;bottom:72px;background:var(--bg);padding:8px 0}
+    input,textarea{width:100%;background:#17121e;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px;outline:none}
+    textarea{resize:vertical;min-height:82px} input:focus,textarea:focus{border-color:var(--purple)}
+    .btn{background:var(--purple);color:#180f20;border:0;border-radius:12px;padding:11px 14px;font-weight:700}
+    .btn.secondary{background:var(--panel2);color:var(--purple2);border:1px solid var(--line)}
+    .btn.danger{background:#512735;color:#ffdce4;border:1px solid #804355}
+    .row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}.row input{flex:1}
+    .item{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}
+    .item main{flex:1}.item small{display:block;color:var(--muted);margin-top:4px}
+    .check{accent-color:var(--purple);width:18px;height:18px;margin-top:3px}
+    .tag{font-size:11px;color:var(--purple2);background:#352543;padding:4px 7px;border-radius:8px}
+    .empty{padding:20px;text-align:center;color:var(--muted);font-size:13px}
+    .bottom{position:fixed;bottom:0;left:0;right:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(16,13,22,.96);border-top:1px solid var(--line);z-index:5}
+    .bottom-inner{max-width:730px;margin:auto;display:flex;justify-content:space-between;color:var(--muted);font-size:11px}
+    .notice{border-left:3px solid var(--purple);padding:10px 12px;background:#211a2b;border-radius:8px;font-size:12px;color:var(--muted);line-height:1.55}
+    .approval{border:1px solid #795a36;background:#2b2118;border-radius:13px;padding:12px;margin:9px 0}
+    .approval p{margin:6px 0 10px;font-size:13px}
+    .setting{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+    .setting:last-child{border:0}.setting small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+    @media(min-width:600px){.app{padding-left:22px;padding-right:22px}.tabs{gap:10px}.tab{font-size:14px}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">✿</div>
+    <div><h1>Phaw AI</h1><div class="sub">ကိုယ်ပိုင် AI လက်ထောက် · Version 0.1</div></div>
+    <div class="status" id="netStatus">စစ်ဆေးနေသည်</div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-view="home">မူလ</button>
+    <button class="tab" data-view="chat">စကားပြော</button>
+    <button class="tab" data-view="memory">မှတ်ဉာဏ်</button>
+    <button class="tab" data-view="tasks">လုပ်ငန်း</button>
+  </nav>
+
+  <section class="view active" id="home">
+    <div class="card welcome">
+      <div class="muted">မင်္ဂလာပါ</div>
+      <h2>Phaw က အသင့်ရှိနေပါတယ်။</h2>
+      <p style="margin:0">မင်းရဲ့ ရည်မှန်းချက်တွေ၊ သင်ယူမှုနဲ့ နေ့စဉ်လုပ်ငန်းတွေကို စနစ်တကျ စီမံနိုင်ဖို့ ဒီနေရာကနေ စတင်နိုင်ပါတယ်။</p>
+    </div>
+    <div class="section-title">အမြန်ဝင်ရောက်ရန်</div>
+    <div class="quick">
+      <button data-go="chat"><b>✦ AI စကားပြော</b><span>အကြံဉာဏ်နှင့် မှတ်စု</span></button>
+      <button data-go="memory"><b>⌘ ကိုယ်ပိုင်မှတ်ဉာဏ်</b><span>သိမ်းဆည်းထားသောအချက်များ</span></button>
+      <button data-go="tasks"><b>✓ လုပ်ငန်းစာရင်း</b><span>လုပ်ဆောင်ရမည့်အလုပ်များ</span></button>
+      <button data-go="settings"><b>⚙ ခွင့်ပြုချက်များ</b><span>လုံခြုံရေးနှင့် အရန်သိမ်း</span></button>
+    </div>
+    <div class="card" style="margin-top:13px">
+      <div class="section-title">ဒီဗားရှင်းမှာ ပါဝင်တာ</div>
+      <p class="muted">Local chat မှတ်တမ်း၊ ကိုယ်ပိုင်မှတ်ဉာဏ်၊ လုပ်ငန်းစာရင်း၊ အတည်ပြုချက်တောင်းခံမှုနှင့် Offline အခြေခံအသုံးပြုမှု။</p>
+      <div class="notice">မှတ်ချက် — ဒီ v0.1 သည် UI နှင့် Local Prototype ဖြစ်သည်။ AI အဖြေထုတ်စနစ်၊ Cloud Sync၊ အသံစနစ်နှင့် နောက်ခံ Automation များကို မချိတ်ဆက်ရသေးပါ။</div>
+    </div>
+  </section>
+
+  <section class="view" id="chat">
+    <div class="card">
+      <div class="section-title">Phaw နဲ့ စကားပြောရန်</div>
+      <div class="messages" id="messages"></div>
+      <div class="compose">
+        <input id="chatInput" placeholder="စာရေးပြီး မှတ်စုအဖြစ် သိမ်းပါ..." maxlength="1200">
+        <button class="btn" id="sendBtn">ပို့</button>
+      </div>
+      <div class="muted">လက်ရှိဗားရှင်းတွင် စာများကို ဒီဖုန်းထဲမှာသာ သိမ်းဆည်းပါတယ်။ AI API မချိတ်ဆက်ရသေးပါ။</div>
+    </div>
+  </section>
+
+  <section class="view" id="memory">
+    <div class="card">
+      <div class="section-title">ကိုယ်ပိုင်မှတ်ဉာဏ်</div>
+      <p class="muted">မင်းကိုယ်တိုင် ထည့်သွင်းခွင့်ပြုထားတဲ့ အချက်အလက်တွေကို ဒီဖုန်းထဲမှာ သိမ်းထားမယ်။</p>
+      <textarea id="memoryInput" placeholder="ဥပမာ - ငါ့ရဲ့ ၅ နှစ်တာ ရည်မှန်းချက်က ကိုယ်ပိုင်စီးပွားရေး တည်ထောင်ဖို့ ဖြစ်တယ်။"></textarea>
+      <button class="btn" id="addMemory" style="margin-top:9px">မှတ်ဉာဏ်သိမ်းမယ်</button>
+    </div>
+    <div class="card"><div class="section-title">သိမ်းထားသော အချက်အလက်များ</div><div id="memoryList"></div></div>
+  </section>
+
+  <section class="view" id="tasks">
+    <div class="card">
+      <div class="section-title">လုပ်ငန်းအသစ်</div>
+      <div class="row"><input id="taskInput" placeholder="လုပ်ဆောင်ရမည့်အလုပ်..." maxlength="180"><button class="btn" id="addTask">ထည့်မယ်</button></div>
+    </div>
+    <div class="card"><div class="section-title">လုပ်ဆောင်ရန်</div><div id="taskList"></div></div>
+  </section>
+
+  <section class="view" id="settings">
+    <div class="card">
+      <div class="section-title">Settings & Privacy</div>
+      <div class="setting"><div><b>Offline mode</b><small>သိမ်းထားသော မှတ်စုနှင့် လုပ်ငန်းများကို အင်တာနက်မရှိဘဲ သုံးနိုင်သည်။</small></div><span class="tag">Local</span></div>
+      <div class="setting"><div><b>Approval System</b><small>အရေးကြီးလုပ်ဆောင်ချက်များကို အတည်ပြုပြီးမှ ဆောင်ရွက်ရန်။</small></div><span class="tag">ON</span></div>
+      <div class="setting"><div><b>AI API</b><small>မချိတ်ဆက်ရသေး။ API Key ကို ဒီ App ထဲ တိုက်ရိုက်မထည့်ပါနှင့်။</small></div><span class="tag">OFF</span></div>
+    </div>
+    <div class="card">
+      <div class="section-title">အတည်ပြုချက်စမ်းသပ်ရန်</div>
+      <p class="muted">ဥပမာ Email ပို့ခြင်း၊ ငွေပေးချေခြင်း၊ ဖိုင်ဖျက်ခြင်းတို့ကို အတည်ပြုချက်လိုအပ်သော လုပ်ဆောင်ချက်အဖြစ် မှတ်တမ်းတင်မယ်။ ဒီ Prototype က အပြင်ဘက်ကို တကယ်မပို့ပါ။</p>
+      <input id="approvalInput" placeholder="အတည်ပြုချက်လိုသော အလုပ်ကို ရေးပါ...">
+      <button class="btn secondary" id="requestApproval" style="margin-top:9px">အတည်ပြုချက် တောင်းမယ်</button>
+      <div id="approvalList"></div>
+    </div>
+    <div class="card">
+      <div class="section-title">ဒေတာအရန်သိမ်းခြင်း</div>
+      <div class="row">
+        <button class="btn secondary" id="exportData">Export JSON</button>
+        <button class="btn danger" id="clearData">ဒေတာအားလုံး ဖျက်မယ်</button>
+      </div>
+      <p class="muted">Export ဖိုင်ကို လုံခြုံတဲ့နေရာမှာ သိမ်းပါ။ ဖျက်ခြင်းကို ပြန်မရနိုင်ပါ။</p>
+    </div>
+  </section>
+</div>
+<div class="bottom"><div class="bottom-inner"><span>✿ Phaw AI</span><span>သင့်ဒေတာကို ဒီဖုန်းထဲတွင် သိမ်းဆည်းသည်</span></div></div>
+
+<script>
+const KEY='phaw-ai-v01';
+const initial={messages:[{role:'bot',text:'မင်္ဂလာပါ။ ကျွန်မ Phaw ပါ။ ဒီဗားရှင်းမှာ မင်းရဲ့စာတွေကို မှတ်စုအဖြစ် သိမ်းနိုင်ပါတယ်။ AI ချိတ်ဆက်မှုကို နောက်ဗားရှင်းမှာ ထည့်သွင်းနိုင်ပါတယ်။'}],memories:[],tasks:[],approvals:[]};
+let state=load();
+function load(){try{return {...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){return structuredClone(initial)}}
+function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function go(name){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===name));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===name));if(name==='settings')document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'))}
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.view)));
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
+function render(){
+ const m=document.getElementById('messages');m.innerHTML=state.messages.map(x=>`<div class="bubble ${x.role==='user'?'user':'bot'}">${esc(x.text)}</div>`).join('');m.scrollTop=m.scrollHeight;
+ document.getElementById('memoryList').innerHTML=state.memories.length?state.memories.map((x,i)=>`<div class="item"><main>${esc(x.text)}<small>${new Date(x.date).toLocaleString()}</small></main><button class="btn danger" data-delmem="${i}">ဖျက်</button></div>`).join(''):'<div class="empty">မှတ်ဉာဏ် မရှိသေးပါ။</div>';
+ document.getElementById('taskList').innerHTML=state.tasks.length?state.tasks.map((x,i)=>`<div class="item"><input class="check" type="checkbox" data-task="${i}" ${x.done?'checked':''}><main style="${x.done?'text-decoration:line-through;opacity:.55':''}">${esc(x.text)}<small>${new Date(x.date).toLocaleDateString()}</small></main><button class="btn danger" data-deltask="${i}">ဖျက်</button></div>`).join(''):'<div class="empty">လုပ်ငန်း မရှိသေးပါ။</div>';
+ document.getElementById('approvalList').innerHTML=state.approvals.map((x,i)=>`<div class="approval"><b>${esc(x.text)}</b><p>အခြေအနေ - ${x.status}</p>${x.status==='စောင့်ဆိုင်းနေသည်'?`<button class="btn" data-approve="${i}">အတည်ပြု</button> <button class="btn danger" data-reject="${i}">ငြင်းပယ်</button>`:''}</div>`).join('');
+}
+document.getElementById('sendBtn').onclick=()=>{const el=document.getElementById('chatInput'),v=el.value.trim();if(!v)return;state.messages.push({role:'user',text:v});state.messages.push({role:'bot',text:'ဒီစာကို Local Chat မှတ်တမ်းအဖြစ် သိမ်းထားလိုက်ပါတယ်။ အမှန်တကယ် AI အဖြေထုတ်နိုင်ဖို့ နောက်ဗားရှင်းမှာ လုံခြုံတဲ့ Server မှတစ်ဆင့် AI API ချိတ်ဆက်ရပါမယ်။'});el.value='';save()};
+document.getElementById('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('sendBtn').click()});
+document.getElementById('addMemory').onclick=()=>{const el=document.getElementById('memoryInput'),v=el.value.trim();if(!v)return;state.memories.push({text:v,date:Date.now()});el.value='';save()};
+document.getElementById('addTask').onclick=()=>{const el=document.getElementById('taskInput'),v=el.value.trim();if(!v)return;state.tasks.push({text:v,date:Date.now(),done:false});el.value='';save()};
+document.getElementById('requestApproval').onclick=()=>{const el=document.getElementById('approvalInput'),v=el.value.trim();if(!v)return;state.approvals.unshift({text:v,status:'စောင့်ဆိုင်းနေသည်',date:Date.now()});el.value='';save()};
+document.addEventListener('click',e=>{
+ const t=e.target;
+ if(t.dataset.delmem!==undefined){state.memories.splice(+t.dataset.delmem,1);save()}
+ if(t.dataset.deltask!==undefined){state.tasks.splice(+t.dataset.deltask,1);save()}
+ if(t.dataset.approve!==undefined){state.approvals[+t.dataset.approve].status='အတည်ပြုပြီး (စမ်းသပ်မှုသာ)';save()}
+ if(t.dataset.reject!==undefined){state.approvals[+t.dataset.reject].status='ငြင်းပယ်ပြီး';save()}
+});
+document.addEventListener('change',e=>{if(e.target.dataset.task!==undefined){state.tasks[+e.target.dataset.task].done=e.target.checked;save()}});
+document.getElementById('exportData').onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='phaw-ai-backup.json';a.click();URL.revokeObjectURL(a.href)};
+document.getElementById('clearData').onclick=()=>{if(confirm('မှတ်ဉာဏ်၊ Chat၊ လုပ်ငန်းနှင့် အတည်ပြုချက်မှတ်တမ်းအားလုံးကို ဖျက်မှာ သေချာပါသလား။')){state=structuredClone(initial);save()}};
+function net(){document.getElementById('netStatus').textContent=navigator.onLine?'Online':'Offline'}
+window.addEventListener('online',net);window.addEventListener('offline',net);net();render();
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>
