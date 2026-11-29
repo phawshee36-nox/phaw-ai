@@ -56,7 +56,7 @@
 <div class="app">
   <header>
     <div class="logo">✿</div>
-    <div><h1>Phaw AI</h1><div class="sub">ကိုယ်ပိုင် AI လက်ထောက် · Version 0.1</div></div>
+    <div><h1>Phaw AI</h1><div class="sub">ကိုယ်ပိုင် AI လက်ထောက် · Version 0.2</div></div>
     <div class="status" id="netStatus">စစ်ဆေးနေသည်</div>
   </header>
 
@@ -83,7 +83,7 @@
     <div class="card" style="margin-top:13px">
       <div class="section-title">ဒီဗားရှင်းမှာ ပါဝင်တာ</div>
       <p class="muted">Local chat မှတ်တမ်း၊ ကိုယ်ပိုင်မှတ်ဉာဏ်၊ လုပ်ငန်းစာရင်း၊ အတည်ပြုချက်တောင်းခံမှုနှင့် Offline အခြေခံအသုံးပြုမှု။</p>
-      <div class="notice">မှတ်ချက် — ဒီ v0.1 သည် UI နှင့် Local Prototype ဖြစ်သည်။ AI အဖြေထုတ်စနစ်၊ Cloud Sync၊ အသံစနစ်နှင့် နောက်ခံ Automation များကို မချိတ်ဆက်ရသေးပါ။</div>
+      <div class="notice">AI Chat ကို Cloudflare Worker မှတစ်ဆင့် ချိတ်ဆက်ထားသည်။ Cloud Sync ကို Settings မှာ Sync Code ဖြင့် ဖွင့်နိုင်သည်။</div>
     </div>
   </section>
 
@@ -95,7 +95,7 @@
         <input id="chatInput" placeholder="စာရေးပြီး မှတ်စုအဖြစ် သိမ်းပါ..." maxlength="1200">
         <button class="btn" id="sendBtn">ပို့</button>
       </div>
-      <div class="muted">လက်ရှိဗားရှင်းတွင် စာများကို ဒီဖုန်းထဲမှာသာ သိမ်းဆည်းပါတယ်။ AI API မချိတ်ဆက်ရသေးပါ။</div>
+      <div class="muted">AI Chat ကို Server API မှတစ်ဆင့် အသုံးပြုသည်။ Chat မှတ်တမ်းကို Cloud Sync ဖွင့်ထားမှ အခြားစက်များနှင့် မျှဝေနိုင်သည်။</div>
     </div>
   </section>
 
@@ -122,7 +122,7 @@
       <div class="section-title">Settings & Privacy</div>
       <div class="setting"><div><b>Offline mode</b><small>သိမ်းထားသော မှတ်စုနှင့် လုပ်ငန်းများကို အင်တာနက်မရှိဘဲ သုံးနိုင်သည်။</small></div><span class="tag">Local</span></div>
       <div class="setting"><div><b>Approval System</b><small>အရေးကြီးလုပ်ဆောင်ချက်များကို အတည်ပြုပြီးမှ ဆောင်ရွက်ရန်။</small></div><span class="tag">ON</span></div>
-      <div class="setting"><div><b>AI API</b><small>မချိတ်ဆက်ရသေး။ API Key ကို ဒီ App ထဲ တိုက်ရိုက်မထည့်ပါနှင့်။</small></div><span class="tag">OFF</span></div>
+      <div class="setting"><div><b>AI API</b><small>Server-side API မှတစ်ဆင့် ချိတ်ဆက်ထားသည်။ API Key ကို ဖုန်းထဲ မသိမ်းပါ။</small></div><span class="tag">ON</span></div>
     </div>
     <div class="card">
       <div class="section-title">အတည်ပြုချက်စမ်းသပ်ရန်</div>
@@ -130,6 +130,21 @@
       <input id="approvalInput" placeholder="အတည်ပြုချက်လိုသော အလုပ်ကို ရေးပါ...">
       <button class="btn secondary" id="requestApproval" style="margin-top:9px">အတည်ပြုချက် တောင်းမယ်</button>
       <div id="approvalList"></div>
+    </div>
+    <div class="card">
+      <div class="section-title">Cloud Sync</div>
+      <p class="muted">ဖုန်းနှစ်လုံး သို့မဟုတ် စက်အများအပြားမှာ Chat၊ Memory နဲ့ Tasks တွေကို တူညီအောင် ထိန်းထားနိုင်သည်။ Sync Code ကို လျှို့ဝှက်ထားပါ။</p>
+      <input id="syncKeyInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="64 လုံး Sync Code ထည့်ပါ..." maxlength="64">
+      <div class="row" style="margin-top:9px">
+        <button class="btn secondary" id="generateSyncKey">Code အသစ်ထုတ်မယ်</button>
+        <button class="btn secondary" id="copySyncKey">Code ကူးမယ်</button>
+      </div>
+      <div class="row" style="margin-top:9px">
+        <button class="btn" id="connectSync">ချိတ်ဆက် / ပြန်ယူမယ်</button>
+        <button class="btn secondary" id="syncNow">Sync လုပ်မယ်</button>
+      </div>
+      <p class="muted" id="cloudSyncStatus" role="status">မချိတ်ဆက်ရသေးပါ။</p>
+      <div class="notice">Sync Code သည် သင့်ဒေတာကို ဖွင့်နိုင်သော လျှို့ဝှက်သော့ဖြစ်သည်။ Code မျှဝေထားသူသည် သင့် Sync ဒေတာကို ဝင်ရောက်နိုင်သည်။ ဒေတာကို မပို့မီ ဖုန်းထဲမှာ AES-GCM ဖြင့် စာဝှက်ထားသည်။</div>
     </div>
     <div class="card">
       <div class="section-title">ဒေတာအရန်သိမ်းခြင်း</div>
@@ -148,7 +163,72 @@ const KEY='phaw-ai-v01';
 const initial={messages:[{role:'bot',text:'မင်္ဂလာပါ။ ကျွန်မ Phaw ပါ။ ဒီဗားရှင်းမှာ မင်းရဲ့စာတွေကို မှတ်စုအဖြစ် သိမ်းနိုင်ပါတယ်။ AI ချိတ်ဆက်မှုကို နောက်ဗားရှင်းမှာ ထည့်သွင်းနိုင်ပါတယ်။'}],memories:[],tasks:[],approvals:[]};
 let state=load();
 function load(){try{return {...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){return structuredClone(initial)}}
-function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+let syncTimer=null;
+let syncBusy=false;
+let syncKey=localStorage.getItem('phaw-ai-sync-key')||'';
+const WORKER_URL='https://phaw-ai.phawshee903.workers.dev';
+function setSyncStatus(message){const el=document.getElementById('cloudSyncStatus');if(el)el.textContent=message}
+function save(sync=true){localStorage.setItem(KEY,JSON.stringify(state));render();if(sync&&syncKey){clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncUpload(),1200)}}
+function hexBytes(hex){if(!/^[a-f0-9]{64}$/i.test(hex))throw new Error('Sync Code သည် Hexadecimal 64 လုံး ဖြစ်ရပါမယ်');return new Uint8Array(hex.match(/.{2}/g).map(x=>parseInt(x,16)))}
+function toB64(bytes){let s='';bytes.forEach(b=>s+=String.fromCharCode(b));return btoa(s)}
+function fromB64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
+async function encryptSyncState(data,key){
+ const raw=hexBytes(key),cryptoKey=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt']);
+ const iv=crypto.getRandomValues(new Uint8Array(12)),plain=new TextEncoder().encode(JSON.stringify(data));
+ const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},cryptoKey,plain);
+ return {v:1,iv:toB64(iv),ciphertext:toB64(new Uint8Array(encrypted))};
+}
+async function decryptSyncState(payload,key){
+ if(!payload||payload.v!==1||!payload.iv||!payload.ciphertext)throw new Error('Cloud Data ပုံစံ မမှန်ပါ');
+ const cryptoKey=await crypto.subtle.importKey('raw',hexBytes(key),{name:'AES-GCM'},false,['decrypt']);
+ const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB64(payload.iv)},cryptoKey,fromB64(payload.ciphertext));
+ const data=JSON.parse(new TextDecoder().decode(plain));
+ if(!data||!Array.isArray(data.messages)||!Array.isArray(data.memories)||!Array.isArray(data.tasks)||!Array.isArray(data.approvals))throw new Error('Sync Data မပြည့်စုံပါ');
+ return data;
+}
+async function workerPost(body){
+ const r=await fetch(WORKER_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const d=await r.json();if(!r.ok)throw new Error(d.details||d.error||'Cloud Server Error');return d;
+}
+async function syncUpload(){
+ if(!syncKey||syncBusy||!navigator.onLine)return;
+ syncBusy=true;setSyncStatus('Cloud သို့ စာဝှက်ပြီး သိမ်းဆည်းနေသည်...');
+ try{const encrypted=await encryptSyncState(state,syncKey);const result=await workerPost({action:'sync:put',syncKey,data:encrypted});localStorage.setItem('phaw-ai-sync-updated',String(result.updatedAt||Date.now()));setSyncStatus('Cloud Sync အောင်မြင်သည် · '+new Date(result.updatedAt||Date.now()).toLocaleString())}
+ catch(e){setSyncStatus('Sync မအောင်မြင်ပါ · '+e.message)}
+ finally{syncBusy=false}
+}
+async function connectSync(){
+ const input=document.getElementById('syncKeyInput'),key=input.value.trim().toLowerCase();
+ if(!/^[a-f0-9]{64}$/.test(key)){setSyncStatus('မှန်ကန်သော Sync Code 64 လုံး ထည့်ပါ။');return}
+ const button=document.getElementById('connectSync');button.disabled=true;
+ try{
+  setSyncStatus('Cloud မှ ဒေတာစစ်ဆေးနေသည်...');
+  const remote=await workerPost({action:'sync:get',syncKey:key});
+  if(remote.data){
+   const restored=await decryptSyncState(remote.data,key);
+   if(!confirm('Cloud မှာ သိမ်းထားတဲ့ ဒေတာရှိပါတယ်။ ဒီဖုန်းထဲက Chat၊ Memory နဲ့ Tasks တွေကို Cloud ဒေတာနဲ့ အစားထိုးမလား။')){setSyncStatus('ပြန်ယူခြင်းကို ပယ်ဖျက်လိုက်သည်။');return}
+   state=restored;localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem('phaw-ai-sync-updated',String(remote.updatedAt||0));render();
+  }else{
+   if(!confirm('ဒီ Sync Code နဲ့ Cloud မှာ ဒေတာမရှိသေးပါ။ ဒီဖုန်းထဲက ဒေတာကို Cloud မှာ ပထမဆုံးအကြိမ် သိမ်းမလား။')){setSyncStatus('ချိတ်ဆက်ခြင်းကို ပယ်ဖျက်လိုက်သည်။');return}
+   const encrypted=await encryptSyncState(state,key);
+   const uploaded=await workerPost({action:'sync:put',syncKey:key,data:encrypted});
+   localStorage.setItem('phaw-ai-sync-updated',String(uploaded.updatedAt||Date.now()));
+  }
+  syncKey=key;localStorage.setItem('phaw-ai-sync-key',key);setSyncStatus('Cloud Sync ချိတ်ဆက်ပြီးပါပြီ။ ဒီ Code ကို အခြားစက်မှာလည်း အသုံးပြုနိုင်ပါတယ်။');
+ }catch(e){setSyncStatus('ချိတ်ဆက်မှု မအောင်မြင်ပါ · '+e.message)}
+ finally{button.disabled=false}
+}
+document.getElementById('generateSyncKey').onclick=()=>{
+ const bytes=crypto.getRandomValues(new Uint8Array(32));syncKey=[...bytes].map(b=>b.toString(16).padStart(2,'0')).join('');
+ document.getElementById('syncKeyInput').value=syncKey;setSyncStatus('Code အသစ်ထုတ်ပြီးပါပြီ။ ချိတ်ဆက်ရန် နှိပ်ပါ။')
+};
+document.getElementById('copySyncKey').onclick=async()=>{
+ const value=document.getElementById('syncKeyInput').value.trim();if(!value){setSyncStatus('ကူးယူရန် Sync Code မရှိသေးပါ။');return}
+ try{await navigator.clipboard.writeText(value);setSyncStatus('Sync Code ကို ကူးယူပြီးပါပြီ။ လုံခြုံစွာ သိမ်းထားပါ။')}catch(e){setSyncStatus('Clipboard ခွင့်ပြုချက်မရပါ။ Code ကို ကိုယ်တိုင်ကူးပါ။')}
+};
+document.getElementById('connectSync').onclick=connectSync;
+document.getElementById('syncNow').onclick=()=>{if(!syncKey){setSyncStatus('အရင် Sync Code နဲ့ ချိတ်ဆက်ပါ။');return}syncUpload()};
+if(syncKey){document.getElementById('syncKeyInput').value=syncKey;setSyncStatus('Sync Code ကို ဒီဖုန်းမှာ သိမ်းထားသည်။ ပြန်ယူရန် ချိတ်ဆက် / ပြန်ယူမယ် ကိုနှိပ်ပါ။')}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function go(name){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===name));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===name));if(name==='settings')document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'))}
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.view)));
