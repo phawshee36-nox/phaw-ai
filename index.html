@@ -159,8 +159,74 @@ function render(){
  document.getElementById('taskList').innerHTML=state.tasks.length?state.tasks.map((x,i)=>`<div class="item"><input class="check" type="checkbox" data-task="${i}" ${x.done?'checked':''}><main style="${x.done?'text-decoration:line-through;opacity:.55':''}">${esc(x.text)}<small>${new Date(x.date).toLocaleDateString()}</small></main><button class="btn danger" data-deltask="${i}">ဖျက်</button></div>`).join(''):'<div class="empty">လုပ်ငန်း မရှိသေးပါ။</div>';
  document.getElementById('approvalList').innerHTML=state.approvals.map((x,i)=>`<div class="approval"><b>${esc(x.text)}</b><p>အခြေအနေ - ${x.status}</p>${x.status==='စောင့်ဆိုင်းနေသည်'?`<button class="btn" data-approve="${i}">အတည်ပြု</button> <button class="btn danger" data-reject="${i}">ငြင်းပယ်</button>`:''}</div>`).join('');
 }
-document.getElementById('sendBtn').onclick=()=>{const el=document.getElementById('chatInput'),v=el.value.trim();if(!v)return;state.messages.push({role:'user',text:v});state.messages.push({role:'bot',text:'ဒီစာကို Local Chat မှတ်တမ်းအဖြစ် သိမ်းထားလိုက်ပါတယ်။ အမှန်တကယ် AI အဖြေထုတ်နိုင်ဖို့ နောက်ဗားရှင်းမှာ လုံခြုံတဲ့ Server မှတစ်ဆင့် AI API ချိတ်ဆက်ရပါမယ်။'});el.value='';save()};
-document.getElementById('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('sendBtn').click()});
+
+document.getElementById('sendBtn').onclick = async () => {
+  const el = document.getElementById('chatInput');
+  const btn = document.getElementById('sendBtn');
+  const v = el.value.trim();
+
+  if (!v || btn.disabled) return;
+
+  state.messages.push({role:'user', text:v});
+  el.value = '';
+  btn.disabled = true;
+  btn.textContent = 'စောင့်ပါ...';
+  save();
+
+  try {
+    const response = await fetch(
+      'https://phaw-ai.phawshee903.workers.dev',
+      {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          messages: state.messages
+            .filter(x => x.role === 'user' || x.role === 'bot')
+            .slice(-20)
+            .map(x => ({
+              role: x.role === 'bot' ? 'assistant' : 'user',
+              content: x.text
+            }))
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.details || data.error || 'API Error');
+    }
+
+    const answer = data.choices?.[0]?.message?.content;
+
+    if (!answer) throw new Error('AI အဖြေမရရှိပါ');
+
+    state.messages.push({
+      role:'bot',
+      text:answer
+    });
+
+  } catch (error) {
+    state.messages.push({
+      role:'bot',
+      text:'ချိတ်ဆက်မှု အမှားဖြစ်နေပါတယ်။ ' + error.message
+    });
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'ပို့';
+  save();
+};
+
+document.getElementById('chatInput').addEventListener(
+  'keydown',
+  e => {
+    if (e.key === 'Enter') {
+      document.getElementById('sendBtn').click();
+    }
+  }
+);
+
 document.getElementById('addMemory').onclick=()=>{const el=document.getElementById('memoryInput'),v=el.value.trim();if(!v)return;state.memories.push({text:v,date:Date.now()});el.value='';save()};
 document.getElementById('addTask').onclick=()=>{const el=document.getElementById('taskInput'),v=el.value.trim();if(!v)return;state.tasks.push({text:v,date:Date.now(),done:false});el.value='';save()};
 document.getElementById('requestApproval').onclick=()=>{const el=document.getElementById('approvalInput'),v=el.value.trim();if(!v)return;state.approvals.unshift({text:v,status:'စောင့်ဆိုင်းနေသည်',date:Date.now()});el.value='';save()};
