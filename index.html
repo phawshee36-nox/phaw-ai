@@ -197,6 +197,19 @@ async function syncUpload(){
  catch(e){setSyncStatus('Sync မအောင်မြင်ပါ · '+e.message)}
  finally{syncBusy=false}
 }
+function confirmSyncAction(message){
+ return new Promise(resolve=>{
+  const overlay=document.createElement('div');
+  overlay.id='syncConfirmOverlay';
+  overlay.style.cssText='position:fixed;inset:0;background:#000b;z-index:20;display:grid;place-items:center;padding:20px';
+  overlay.innerHTML='<div style="max-width:420px;width:100%;background:#251d30;border:1px solid #8b65aa;border-radius:18px;padding:20px;color:#f5effa"><b style="font-size:17px">Cloud Sync အတည်ပြုချက်</b><p id="syncConfirmMessage" style="line-height:1.6;font-size:14px"></p><div style="display:flex;gap:9px;justify-content:flex-end;margin-top:16px"><button id="syncConfirmCancel" class="btn secondary">မလုပ်တော့ပါ</button><button id="syncConfirmOk" class="btn">အတည်ပြုမယ်</button></div></div>';
+  overlay.querySelector('#syncConfirmMessage').textContent=message;
+  document.body.appendChild(overlay);
+  const finish=value=>{overlay.remove();resolve(value)};
+  overlay.querySelector('#syncConfirmOk').onclick=()=>finish(true);
+  overlay.querySelector('#syncConfirmCancel').onclick=()=>finish(false);
+ });
+}
 async function connectSync(){
  const input=document.getElementById('syncKeyInput'),key=input.value.trim().toLowerCase();
  if(!/^[a-f0-9]{64}$/.test(key)){setSyncStatus('မှန်ကန်သော Sync Code 64 လုံး ထည့်ပါ။');return}
@@ -206,10 +219,10 @@ async function connectSync(){
   const remote=await workerPost({action:'sync:get',syncKey:key});
   if(remote.data){
    const restored=await decryptSyncState(remote.data,key);
-   if(!confirm('Cloud မှာ သိမ်းထားတဲ့ ဒေတာရှိပါတယ်။ ဒီဖုန်းထဲက Chat၊ Memory နဲ့ Tasks တွေကို Cloud ဒေတာနဲ့ အစားထိုးမလား။')){setSyncStatus('ပြန်ယူခြင်းကို ပယ်ဖျက်လိုက်သည်။');return}
+   if(!await confirmSyncAction('Cloud မှာ သိမ်းထားတဲ့ ဒေတာရှိပါတယ်။ ဒီဖုန်းထဲက Chat၊ Memory နဲ့ Tasks တွေကို Cloud ဒေတာနဲ့ အစားထိုးမလား။')){setSyncStatus('ပြန်ယူခြင်းကို ပယ်ဖျက်လိုက်သည်။');return}
    state=restored;localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem('phaw-ai-sync-updated',String(remote.updatedAt||0));render();
   }else{
-   if(!confirm('ဒီ Sync Code နဲ့ Cloud မှာ ဒေတာမရှိသေးပါ။ ဒီဖုန်းထဲက ဒေတာကို Cloud မှာ ပထမဆုံးအကြိမ် သိမ်းမလား။')){setSyncStatus('ချိတ်ဆက်ခြင်းကို ပယ်ဖျက်လိုက်သည်။');return}
+   if(!await confirmSyncAction('ဒီ Sync Code နဲ့ Cloud မှာ ဒေတာမရှိသေးပါ။ ဒီဖုန်းထဲက ဒေတာကို Cloud မှာ ပထမဆုံးအကြိမ် သိမ်းမလား။')){setSyncStatus('ချိတ်ဆက်ခြင်းကို ပယ်ဖျက်လိုက်သည်။');return}
    const encrypted=await encryptSyncState(state,key);
    const uploaded=await workerPost({action:'sync:put',syncKey:key,data:encrypted});
    localStorage.setItem('phaw-ai-sync-updated',String(uploaded.updatedAt||Date.now()));
