@@ -40,7 +40,7 @@ export default { async fetch(request, env) {
  const headers={"Content-Type":"application/json; charset=utf-8","Access-Control-Allow-Origin":origin||"https://phaw-ai.onrender.com","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type","Vary":"Origin","Cache-Control":"no-store"};
  const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
  if(request.method==="OPTIONS") return new Response(null,{headers});
- if(request.method==="GET") return reply({status:"online",name:"Phaw",version:"1.20",cloudSync:true,vision:true,cloudSpeech:true,model:"@cf/openai/whisper",speechInput:"binary",speechLanguage:"auto",speechTask:"transcribe"});
+ if(request.method==="GET") return reply({status:"online",name:"Phaw",version:"1.20",cloudSync:true,vision:true,cloudSpeech:true,model:"@cf/openai/whisper-large-v3-turbo",speechInput:"binary",speechLanguage:"auto-or-my-or-en",speechTask:"transcribe"});
  if(request.method!=="POST") return reply({error:"Method not allowed"},405);
  try {
   const body=await request.json();
@@ -50,7 +50,13 @@ export default { async fetch(request, env) {
    if(!audio || audio.length>7_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(audio)) return reply({error:"Invalid audio",details:"အသံဖိုင် မမှန်ပါ သို့မဟုတ် ၅ MB ထက်ကြီးနေပါတယ်။"},400);
    const audioBytes=Uint8Array.from(atob(audio),c=>c.charCodeAt(0));
    if(audioBytes.byteLength<1000) return reply({error:"Audio too short",details:"အသံဖမ်းချိန် အလွန်တိုနေပါတယ်။ ထပ်ပြောကြည့်ပါ။"},400);
-   const result=await env.AI.run("@cf/openai/whisper",{audio:[...audioBytes]});
+   const whisperInput={audio:[...audioBytes]};
+   const requestedLanguage=typeof body.language==="string"?body.language:"auto";
+   if(requestedLanguage==="my"||requestedLanguage==="en"){
+    whisperInput.language=requestedLanguage;
+    if(requestedLanguage==="my")whisperInput.initial_prompt="The speaker is speaking Burmese (Myanmar language). Write the transcript in Burmese script. Preserve English words and names when spoken.";
+   }
+   const result=await env.AI.run("@cf/openai/whisper-large-v3-turbo",whisperInput);
    const transcript=typeof result?.text==="string"?result.text.trim():"";
    if(!transcript) return reply({error:"No speech detected",details:"စကားသံကို စာသားပြောင်းမရပါ။ ပိုရှင်းရှင်း ပြောပြီး ထပ်စမ်းပါ။"},422);
    return reply({ok:true,text:transcript,language:result?.transcription_info?.language||"auto",languageProbability:result?.transcription_info?.language_probability??null});
