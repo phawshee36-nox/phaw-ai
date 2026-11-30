@@ -35,11 +35,10 @@ public class MainActivity extends Activity {
     private TextToSpeech textToSpeech;
     private ValueCallback<Uri[]> fileChooserCallback;
     private MediaProjectionManager projectionManager;
-    private MediaProjection mediaProjection;
-    private VirtualDisplay virtualDisplay;
-    private ImageReader imageReader;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final ExecutorService network=Executors.newSingleThreadExecutor();
+    private final BroadcastReceiver screenResultReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){screenCapturePending=false;String answer=intent.getStringExtra("answer");showScreenAnswer(answer==null?"Screen အဖြေမရရှိပါ။":answer);}};
+    private boolean receiverRegistered=false;
 
     @Override protected void onCreate(Bundle savedInstanceState){
         super.onCreate(savedInstanceState);
@@ -57,6 +56,8 @@ public class MainActivity extends Activity {
         }});
         setContentView(webView);
         if(savedInstanceState==null)webView.loadUrl("https://phaw-ai.onrender.com/");else webView.restoreState(savedInstanceState);
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(screenResultReceiver,new IntentFilter(ScreenCaptureService.ACTION_RESULT),Context.RECEIVER_NOT_EXPORTED);else registerReceiver(screenResultReceiver,new IntentFilter(ScreenCaptureService.ACTION_RESULT));
+        receiverRegistered=true;
         handleAction(getIntent());
     }
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleAction(intent);}
@@ -95,5 +96,5 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();if(Build.VERSION.SDK_INT>=23&&Settings.canDrawOverlays(this)){Intent i=new Intent(this,FloatingAssistantService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}else if(!overlayPromptShown){overlayPromptShown=true;new AlertDialog.Builder(this).setTitle("Phaw AI Floating ခလုတ်").setMessage("အခြား App တွေပေါ်မှာ Phaw ခလုတ်ပြရန် ခွင့်ပြုချက်လိုပါတယ်။").setNegativeButton("နောက်မှ",null).setPositiveButton("ခွင့်ပြုမယ်",(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())))).show();}}
     @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);if(webView!=null)webView.saveState(out);}
     @Override public void onBackPressed(){if(webView!=null&&webView.canGoBack())webView.goBack();else super.onBackPressed();}
-    @Override protected void onDestroy(){closeProjection();if(speechRecognizer!=null){speechRecognizer.destroy();speechRecognizer=null;}if(textToSpeech!=null){textToSpeech.stop();textToSpeech.shutdown();textToSpeech=null;}if(fileChooserCallback!=null){fileChooserCallback.onReceiveValue(null);fileChooserCallback=null;}if(webView!=null){webView.removeJavascriptInterface("PhawNative");webView.destroy();}network.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){if(receiverRegistered){try{unregisterReceiver(screenResultReceiver);}catch(Exception ignored){}receiverRegistered=false;}if(speechRecognizer!=null){speechRecognizer.destroy();speechRecognizer=null;}if(textToSpeech!=null){textToSpeech.stop();textToSpeech.shutdown();textToSpeech=null;}if(fileChooserCallback!=null){fileChooserCallback.onReceiveValue(null);fileChooserCallback=null;}if(webView!=null){webView.removeJavascriptInterface("PhawNative");webView.destroy();}network.shutdownNow();super.onDestroy();}
 }
