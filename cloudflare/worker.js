@@ -17,7 +17,7 @@ export default { async fetch(request, env) {
  const headers={"Content-Type":"application/json; charset=utf-8","Access-Control-Allow-Origin":origin||"https://phaw-ai.onrender.com","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type","Vary":"Origin","Cache-Control":"no-store"};
  const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
  if(request.method==="OPTIONS") return new Response(null,{headers});
- if(request.method==="GET") return reply({status:"online",name:"Phaw",version:"1.19",cloudSync:true,vision:true,cloudSpeech:true,model:"@cf/openai/whisper",speechInput:"binary",speechLanguage:"auto",speechTask:"transcribe"});
+ if(request.method==="GET") return reply({status:"online",name:"Phaw",version:"1.20",cloudSync:true,vision:true,cloudSpeech:true,model:"@cf/openai/whisper",speechInput:"binary",speechLanguage:"auto",speechTask:"transcribe"});
  if(request.method!=="POST") return reply({error:"Method not allowed"},405);
  try {
   const body=await request.json();
