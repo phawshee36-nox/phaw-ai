@@ -194,7 +194,7 @@ function load(){
 let syncTimer=null;
 let syncBusy=false;
 let syncKey=localStorage.getItem('phaw-ai-sync-key')||'';
-let googleCredential=sessionStorage.getItem('phaw-google-id-token')||'';
+let googleSessionToken=(JSON.parse(localStorage.getItem('phaw-google-session-v1')||'null')||{}).sessionToken||'';
 let googleSyncBusy=false;
 let googleSyncTimer=null;
 const WORKER_URL='https://phaw-ai.phawshee903.workers.dev';
@@ -212,20 +212,20 @@ window.handleGoogleCredential=async function(response){
   if(!response||!response.credential)throw new Error('Google credential မရရှိပါ။');
   const result=await workerPost({action:'auth:google',credential:response.credential});
   if(!result.ok||!result.user?.email)throw new Error('Google အကောင့်အတည်ပြုမရပါ။');
-  googleCredential=response.credential;sessionStorage.setItem('phaw-google-id-token',googleCredential);
-  localStorage.setItem(GOOGLE_SESSION_KEY,JSON.stringify({name:result.user.name||'',email:result.user.email,picture:result.user.picture||'',sub:result.user.sub,verifiedAt:Date.now()}));
+  googleSessionToken=result.sessionToken||'';
+  localStorage.setItem(GOOGLE_SESSION_KEY,JSON.stringify({name:result.user.name||'',email:result.user.email,picture:result.user.picture||'',sub:result.user.sub,sessionToken:result.sessionToken,expiresAt:result.expiresAt,verifiedAt:Date.now()}));
   renderGoogleSession();status.textContent='Google Login အောင်မြင်ပါသည်။ '+result.user.email;
   await googleAccountSync(true);
  }catch(error){status.textContent='Login မအောင်မြင်ပါ · '+error.message;}
 };
 document.getElementById('googleSignOut').onclick=()=>{
- localStorage.removeItem(GOOGLE_SESSION_KEY);sessionStorage.removeItem('phaw-google-id-token');googleCredential='';
+ localStorage.removeItem(GOOGLE_SESSION_KEY);googleSessionToken='';
  if(window.google?.accounts?.id)window.google.accounts.id.disableAutoSelect();
  renderGoogleSession();document.getElementById('googleLoginStatus').textContent='Google အကောင့်မှ ထွက်ပြီးပါပြီ။';
 };
 
 function setSyncStatus(message){const el=document.getElementById('cloudSyncStatus');if(el)el.textContent=message}
-function save(sync=true){localStorage.setItem(KEY,JSON.stringify(state));render();if(sync&&syncKey){clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncUpload(),1200)}if(sync&&googleCredential){clearTimeout(googleSyncTimer);googleSyncTimer=setTimeout(()=>googleAccountSync(false),1500)}}
+function save(sync=true){localStorage.setItem(KEY,JSON.stringify(state));render();if(sync&&(googleSessionToken||syncKey)){clearTimeout(syncTimer);clearTimeout(googleSyncTimer);if(googleSessionToken)googleSyncTimer=setTimeout(()=>googleAccountSync(false),1500);else syncTimer=setTimeout(()=>syncUpload(),1200)}}
 function hexBytes(hex){if(!/^[a-f0-9]{64}$/i.test(hex))throw new Error('Sync Code သည် Hexadecimal 64 လုံး ဖြစ်ရပါမယ်');return new Uint8Array(hex.match(/.{2}/g).map(x=>parseInt(x,16)))}
 function toB64(bytes){let s='';bytes.forEach(b=>s+=String.fromCharCode(b));return btoa(s)}
 function fromB64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
@@ -245,35 +245,43 @@ async function decryptSyncState(payload,key){
 }
 async function googleAccountSync(firstLogin=false){
  const session=JSON.parse(localStorage.getItem(GOOGLE_SESSION_KEY)||'null');
- if(!session?.sub||!googleCredential||googleSyncBusy||!navigator.onLine)return;
+ if(!session?.sub||!googleSessionToken||googleSyncBusy||!navigator.onLine)return;
  googleSyncBusy=true;
  try{
-  const remote=await workerPost({action:'google-sync:get',credential:googleCredential});
+  const remote=await workerPost({action:'google-sync:get',sessionToken:googleSessionToken});
+  const lastSync=Number(localStorage.getItem('phaw-google-sync-updated-'+session.sub)||0);
+  const snapshot=()=>{const data=JSON.parse(JSON.stringify(state));data.messages.forEach(m=>delete m.imageData);return data};
+  const localCount=state.messages.length+state.memories.length+state.tasks.length;
+  const remoteCount=remote.data?((remote.data.messages||[]).length+(remote.data.memories||[]).length+(remote.data.tasks||[]).length):0;
+  let uploadLocal=false;
   if(remote.data){
-   const restored=remote.data;
-   if(!restored||!Array.isArray(restored.messages)||!Array.isArray(restored.memories)||!Array.isArray(restored.tasks)||!Array.isArray(restored.approvals))throw new Error('Google Cloud ဒေတာပုံစံ မမှန်ပါ။');
-   const localCount=state.messages.length+state.memories.length+state.tasks.length;
-   const remoteCount=restored.messages.length+restored.memories.length+restored.tasks.length;
    if(firstLogin&&remoteCount>0){
-    if(localCount===0||await confirmSyncAction('ဤ Google အကောင့်တွင် သိမ်းထားသော Chat၊ Memory နှင့် Tasks များရှိသည်။ ဒီဖုန်းထဲသို့ ပြန်ယူမလား။')){
-     state=restored;localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem('phaw-google-sync-updated-'+session.sub,String(remote.updatedAt||Date.now()));render();
+    if(localCount===0||await confirmSyncAction('ဒီ Google အကောင့်မှာ သိမ်းထားတဲ့ Chat၊ Memory နဲ့ Tasks တွေရှိပါတယ်။ ဒီဖုန်းထဲ ပြန်ယူမလား။')){
+     state=remote.data;localStorage.setItem(KEY,JSON.stringify(state));render();
     }else{
-     if(!await confirmSyncAction('ဒီဖုန်းထဲက ဒေတာကို Google အကောင့် Cloud Sync ထဲသို့ တင်သိမ်းမလား။'))return;
-     const snapshot=JSON.parse(JSON.stringify(state));snapshot.messages.forEach(m=>delete m.imageData);
-     const saved=await workerPost({action:'google-sync:put',credential:googleCredential,data:snapshot});localStorage.setItem('phaw-google-sync-updated-'+session.sub,String(saved.updatedAt||Date.now()));
+     uploadLocal=await confirmSyncAction('ဒီဖုန်းထဲက ဒေတာကို Google Account Cloud ထဲသို့ အစားထိုးသိမ်းမလား။');
     }
-   }else if(remote.updatedAt>Number(localStorage.getItem('phaw-google-sync-updated-'+session.sub)||0)&&!firstLogin){
-    const status=document.getElementById('googleLoginStatus');if(status)status.textContent='အခြားစက်မှ ဒေတာအသစ်ရှိနေသည်။ ဒေတာမပျောက်စေရန် ဒီစက်မှ အလိုအလျောက် မအစားထိုးပါ။ Google Login ပြန်ဝင်ပြီး ဒေတာပြန်ယူပါ။';
-    return;
-   }
-  }else{
-   const snapshot=JSON.parse(JSON.stringify(state));snapshot.messages.forEach(m=>delete m.imageData);
-   const saved=await workerPost({action:'google-sync:put',credential:googleCredential,data:snapshot});
+   }else if(remote.updatedAt>lastSync&&!firstLogin){
+    if(await confirmSyncAction('Cloud ထဲက ဒေတာက ဒီဖုန်းနောက်ဆုံး Sync လုပ်ထားတာထက် အသစ်ဖြစ်နေပါတယ်။ Cloud ဒေတာကို ပြန်ယူမလား။ မယူရင် ဒီဖုန်းဒေတာကို Cloud သို့ တင်ပါမယ်။')){
+     state=remote.data;localStorage.setItem(KEY,JSON.stringify(state));render();
+    }else uploadLocal=true;
+   }else uploadLocal=true;
+  }else uploadLocal=true;
+  if(uploadLocal){
+   const saved=await workerPost({action:'google-sync:put',sessionToken:googleSessionToken,data:snapshot()});
    localStorage.setItem('phaw-google-sync-updated-'+session.sub,String(saved.updatedAt||Date.now()));
+  }else if(remote.data){
+   localStorage.setItem('phaw-google-sync-updated-'+session.sub,String(remote.updatedAt||Date.now()));
   }
-  const status=document.getElementById('googleLoginStatus');if(status)status.textContent='Google Login နှင့် Cloud Sync ချိတ်ဆက်ပြီးပါပြီ။ HTTPS ဖြင့် ပို့ဆောင်ပြီး Cloudflare D1 တွင် သိမ်းထားသည်။';
+  localStorage.setItem('phaw-google-sync-initialized-'+session.sub,'1');
+  const status=document.getElementById('googleLoginStatus');if(status)status.textContent='Google Login နှင့် စာဝှက်ထားသော Cloud Sync ချိတ်ဆက်ပြီးပါပြီ။';
  }catch(error){
-  const status=document.getElementById('googleLoginStatus');if(status)status.textContent='Google Sync မအောင်မြင်ပါ · '+error.message;
+  if(/session expired|session missing/i.test(error.message)){
+   googleSessionToken='';localStorage.removeItem(GOOGLE_SESSION_KEY);renderGoogleSession();
+   const status=document.getElementById('googleLoginStatus');if(status)status.textContent='Google Session သက်တမ်းကုန်သွားပါပြီ။ ထပ်မံ Login ဝင်ပါ။';
+  }else{
+   const status=document.getElementById('googleLoginStatus');if(status)status.textContent='Google Sync မအောင်မြင်ပါ · '+error.message;
+  }
  }finally{googleSyncBusy=false}
 }
 async function workerPost(body){
@@ -615,7 +623,7 @@ document.getElementById('importDataFile').onchange=e=>{
 };
 document.getElementById('clearData').onclick=()=>{if(confirm('မှတ်ဉာဏ်၊ Chat၊ လုပ်ငန်းနှင့် အတည်ပြုချက်မှတ်တမ်းအားလုံးကို ဖျက်မှာ သေချာပါသလား။')){state=structuredClone(initial);save()}};
 function net(){document.getElementById('netStatus').textContent=navigator.onLine?'Online':'Offline'}
-window.addEventListener('online',net);window.addEventListener('offline',net);net();render();updateWakeWordButton();renderGoogleSession();
+window.addEventListener('online',net);window.addEventListener('offline',net);net();render();updateWakeWordButton();renderGoogleSession();if(googleSessionToken){const session=JSON.parse(localStorage.getItem(GOOGLE_SESSION_KEY)||'null');googleAccountSync(!localStorage.getItem('phaw-google-sync-initialized-'+(session?.sub||'')));}
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
 </body></html>
