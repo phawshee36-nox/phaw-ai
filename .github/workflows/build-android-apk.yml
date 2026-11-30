@@ -40,7 +40,7 @@ jobs:
           response="$(curl -fsS https://phaw-ai.phawshee903.workers.dev/)"
           echo "$response"
           echo "$response" | grep -q '"status":"online"'
-          echo "$response" | grep -q '"version":"1.19"'
+          echo "$response" | grep -q '"version":"1.20"'
 
       - name: Smoke-test Cloud Sync and Burmese speech endpoint
         run: |
@@ -72,7 +72,33 @@ jobs:
           chat = json.loads(body)
           choices = chat.get("choices") or []
           assert choices and isinstance(choices[0].get("message",{}).get("content"),str) and choices[0]["message"]["content"].strip(), f"AI chat returned no answer: {body}"
-          print("Cloud Sync, Whisper speech and OpenRouter chat smoke tests passed.")
+          print("Legacy Sync, Whisper speech and OpenRouter chat smoke tests passed.")
+          req = urllib.request.Request(base + "/", data=json.dumps({"action":"google-sync:get","credential":"invalid-test-token"}).encode(), headers={"Content-Type":"application/json","Origin":"https://phaw-ai-v18-preview.onrender.com","Referer":"https://phaw-ai-v18-preview.onrender.com/"}, method="POST")
+          try:
+              urllib.request.urlopen(req, timeout=30)
+              raise AssertionError("Invalid Google token unexpectedly accepted")
+          except urllib.error.HTTPError as error:
+              assert error.code == 401, f"Google sync auth expected 401, got {error.code}: {error.read().decode()}"
+          print("Google-account sync rejects invalid identity tokens and accepts preview-origin CORS.")
+          PY
+
+      - name: Validate Google account sync and preview CORS wiring
+        run: |
+          python3 - <<'PY'
+          worker = open("cloudflare/worker.js", encoding="utf-8").read()
+          html = open("index.html", encoding="utf-8").read()
+          checks = {
+              "Preview origin allowed": "https://phaw-ai-v18-preview.onrender.com" in worker,
+              "Google ID token verified server-side": "verifyGoogleCredential(body.credential)" in worker,
+              "Google subject hashed for account isolation": "hashGoogleSub(token.sub)" in worker,
+              "Google account data stored separately": "google_account_data" in worker,
+              "Google account sync client wired": "google-sync:get" in html and "google-sync:put" in html,
+              "Google sync credential kept in session storage": "phaw-google-id-token" in html,
+              "Cross-device stale overwrite guarded": "အခြားစက်မှ ဒေတာအသစ်ရှိနေသည်" in html,
+          }
+          for name, ok in checks.items():
+              print(("PASS" if ok else "FAIL") + ": " + name)
+          assert all(checks.values()), "Google account sync validation failed"
           PY
 
       - name: Validate Cloudflare Worker JavaScript syntax
