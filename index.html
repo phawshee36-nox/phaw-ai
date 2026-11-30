@@ -95,6 +95,7 @@
       </div>
       <div class="chat-tools">
         
+        <button class="btn secondary" id="heyPhawToggle">Hey Phaw: ပိတ်</button>
         <button class="btn secondary" id="voiceToggle">🔊 အသံပြန်ဖတ်: ပိတ်</button>
         <button class="btn secondary" id="speakLastBtn">နောက်ဆုံးအဖြေ ဖတ်မယ်</button>
         <button class="btn secondary" id="stopSpeakBtn">အသံရပ်မယ်</button>
@@ -265,9 +266,14 @@ function render(){
 
 let pendingImageData='';
 let voiceReplyEnabled=false;
+let wakeWordEnabled=false;
 let imageBusy=false;
 let lastSpokenText='';
 function setVoiceStatus(s){const e=document.getElementById('voiceStatus');if(e)e.textContent=s}
+function updateWakeWordButton(){const b=document.getElementById('heyPhawToggle');if(b)b.textContent='Hey Phaw: '+(wakeWordEnabled?'ဖွင့်':'ပိတ်')}
+window.PhawNativeWakeState=function(enabled,message){wakeWordEnabled=!!enabled;updateWakeWordButton();if(message)setVoiceStatus(message)};
+window.PhawWakeWordDetected=function(){go('chat');setVoiceStatus('Phaw နားထောင်နေပါတယ်။ ပြောချင်တာကို ဆက်ပြောပါ။')};
+document.getElementById('heyPhawToggle').onclick=()=>{if(!window.PhawNative||typeof window.PhawNative.setWakeWordEnabled!=='function'){setVoiceStatus('Hey Phaw နားထောင်စနစ်ကို Android APK မှာသာ အသုံးပြုနိုင်ပါတယ်။');return}window.PhawNative.setWakeWordEnabled(!wakeWordEnabled)};
 document.getElementById('imageBtn').onclick=()=>document.getElementById('imageInput').click();
 document.getElementById('imageInput').onchange=async e=>{
  const file=e.target.files&&e.target.files[0];if(!file)return;
@@ -297,6 +303,7 @@ let cloudRecorder=null,cloudStream=null,cloudChunks=[],cloudRecordTimer=null,rec
 window.PhawNativeSpeechResult=function(text){const value=String(text||'').trim();document.getElementById('recordingPanel').classList.remove('active');const mic=document.getElementById('micBtn');mic.classList.remove('recording');mic.innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6"/></svg>';if(!value){setVoiceStatus('စကားသံကို စာသားပြောင်းမရပါ။');return}document.getElementById('chatInput').value=value;setVoiceStatus('ဖုန်းရဲ့ အသံစနစ်မှ စာသားရရှိပါပြီ။ Phaw ဆီ ပို့နေသည်...');document.getElementById('sendBtn').click()};
 window.PhawNativeSpeechError=function(message){document.getElementById('recordingPanel').classList.remove('active');const mic=document.getElementById('micBtn');mic.classList.remove('recording');mic.innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6"/></svg>';setVoiceStatus(String(message||'ဖုန်းရဲ့ အသံဖမ်းစနစ် အလုပ်မလုပ်ပါ။'))};
 function startNativeSpeechFallback(reason){if(window.PhawNative&&typeof window.PhawNative.startListening==='function'){document.getElementById('recordingPanel').classList.add('active');document.getElementById('recordingTime').textContent='LIVE';const mic=document.getElementById('micBtn');mic.classList.add('recording');mic.innerHTML='<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';setVoiceStatus((reason?reason+' · ':'')+'ဖုန်းရဲ့ Native Speech စနစ်ဖြင့် နားထောင်နေသည်...');try{window.PhawNative.startListening();return true}catch(error){window.PhawNativeSpeechError('ဖုန်းရဲ့ အသံစနစ် စတင်မရပါ · '+error.message);return false}}return false}
+window.startNativeVoiceFromAssistant=function(){go('chat');return startNativeSpeechFallback('Floating Assistant မှ ဖွင့်ထားသည်')};
 async function convertVoiceToWavBase64(blob){
  const AudioCtx=window.AudioContext||window.webkitAudioContext;
  if(!AudioCtx)throw new Error('ဒီ Browser မှာ အသံပြောင်းစနစ် မရနိုင်ပါ။');
@@ -304,7 +311,9 @@ async function convertVoiceToWavBase64(blob){
  try{
   const decoded=await context.decodeAudioData(await blob.arrayBuffer());
   const targetRate=16000;
-  const offline=new OfflineAudioContext(1,Math.max(1,Math.ceil(decoded.duration*targetRate)),targetRate);
+  const OfflineCtx=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  if(!OfflineCtx)throw new Error('ဒီဖုန်းမှာ WAV ပြောင်းစနစ် မရနိုင်ပါ။');
+  const offline=new OfflineCtx(1,Math.max(1,Math.ceil(decoded.duration*targetRate)),targetRate);
   const source=offline.createBufferSource();source.buffer=decoded;source.connect(offline.destination);source.start(0);
   const rendered=await offline.startRendering();
   const samples=rendered.getChannelData(0);
@@ -442,7 +451,7 @@ document.getElementById('importDataFile').onchange=e=>{
 };
 document.getElementById('clearData').onclick=()=>{if(confirm('မှတ်ဉာဏ်၊ Chat၊ လုပ်ငန်းနှင့် အတည်ပြုချက်မှတ်တမ်းအားလုံးကို ဖျက်မှာ သေချာပါသလား။')){state=structuredClone(initial);save()}};
 function net(){document.getElementById('netStatus').textContent=navigator.onLine?'Online':'Offline'}
-window.addEventListener('online',net);window.addEventListener('offline',net);net();render();
+window.addEventListener('online',net);window.addEventListener('offline',net);net();render();updateWakeWordButton();
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
 </body></html>
