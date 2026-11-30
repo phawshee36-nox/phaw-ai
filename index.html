@@ -293,15 +293,39 @@ document.getElementById('voiceToggle').onclick=()=>{
  if(!voiceReplyEnabled&&window.PhawNative)window.PhawNative.stopSpeaking();
  setVoiceStatus(voiceReplyEnabled?'Phaw ရဲ့အဖြေကို အသံနဲ့ဖတ်ပေးမယ်။':'အသံပြန်ဖတ်ခြင်း ပိတ်ထားသည်။');
 };
+let cloudRecorder=null,cloudStream=null,cloudChunks=[],cloudRecordTimer=null;
+async function startCloudVoice(){
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){setVoiceStatus('ဒီ Browser မှာ အသံဖမ်းစနစ် မရနိုင်ပါ။ Chrome သို့မဟုတ် Phaw AI APK အသစ်ကို အသုံးပြုပါ။');return}
+ try{
+  cloudStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(type=>MediaRecorder.isTypeSupported(type));
+  cloudRecorder=new MediaRecorder(cloudStream,mime?{mimeType:mime}:undefined);cloudChunks=[];
+  cloudRecorder.ondataavailable=e=>{if(e.data&&e.data.size)cloudChunks.push(e.data)};
+  cloudRecorder.onstop=async()=>{
+   clearTimeout(cloudRecordTimer);cloudStream?.getTracks().forEach(track=>track.stop());cloudStream=null;
+   const button=document.getElementById('micBtn');button.textContent='🎙️';button.disabled=true;
+   try{
+    const blob=new Blob(cloudChunks,{type:cloudRecorder?.mimeType||'audio/webm'});cloudRecorder=null;cloudChunks=[];
+    if(blob.size<1000)throw new Error('အသံဖမ်းချိန်တိုနေပါတယ်။ ထပ်ပြောပါ။');
+    if(blob.size>5*1024*1024)throw new Error('အသံဖိုင် ၅ MB ထက်ကြီးနေပါတယ်။ ပိုတိုအောင် ပြောပါ။');
+    setVoiceStatus('အသံကို Cloud AI ဖြင့် မြန်မာစာသားပြောင်းနေသည်...');
+    const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('အသံဖိုင် ဖတ်မရပါ။'));reader.readAsDataURL(blob)});
+    const audio=String(dataUrl).split(',')[1]||'';
+    const result=await workerPost({action:'speech:transcribe',audio});
+    const input=document.getElementById('chatInput');input.value=result.text;
+    setVoiceStatus('အသံကို စာသားပြောင်းပြီးပါပြီ။ Phaw ဆီ ပို့နေသည်...');
+    document.getElementById('sendBtn').click();
+   }catch(error){setVoiceStatus('အသံပြောင်းမရပါ · '+error.message)}
+   finally{button.disabled=false}
+  };
+  cloudRecorder.start(250);document.getElementById('micBtn').textContent='⏹️';setVoiceStatus('နားထောင်နေပါတယ်။ ပြောပြီးရင် ရပ်ရန် ထပ်နှိပ်ပါ။ အများဆုံး ၃၀ စက္ကန့်။');
+  cloudRecordTimer=setTimeout(()=>{if(cloudRecorder&&cloudRecorder.state==='recording')cloudRecorder.stop()},30000);
+ }catch(error){cloudStream?.getTracks().forEach(track=>track.stop());cloudStream=null;setVoiceStatus('မိုက်ခရိုဖုန်း ခွင့်ပြုချက်မရပါ · '+error.message)}
+}
 document.getElementById('micBtn').onclick=()=>{
- if(!window.PhawNative){setVoiceStatus('အသံစနစ်ကို ဒီ APK မှာသာ အသုံးပြုနိုင်ပါတယ်။');return}
- setVoiceStatus('နားထောင်နေပါတယ်။ အခု စကားပြောပါ...');
- window.PhawNative.startListening();
+ if(cloudRecorder&&cloudRecorder.state==='recording'){cloudRecorder.stop();return}
+ startCloudVoice();
 };
-window.PhawNativeSpeechResult=text=>{
- const input=document.getElementById('chatInput');input.value=text;setVoiceStatus('အသံကို စာသားအဖြစ် ပြောင်းပြီးပါပြီ။ ပို့နေသည်...');document.getElementById('sendBtn').click();
-};
-window.PhawNativeSpeechError=message=>setVoiceStatus(message);
 function speakAnswer(text){if(voiceReplyEnabled&&window.PhawNative)window.PhawNative.speakText(text)}
 document.getElementById('sendBtn').onclick = async () => {
   const el=document.getElementById('chatInput'),btn=document.getElementById('sendBtn'),v=el.value.trim();
