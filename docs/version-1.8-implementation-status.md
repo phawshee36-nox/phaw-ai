@@ -33,6 +33,7 @@
 - Proactive checks require both proactive mode and voice replies to be enabled, the chat tab to be visible, at least four minutes without user activity, no active recording or pending send, and at least 45 minutes since the last proactive utterance.
 - The assistant is asked to speak only when prior conversation, saved memories, or open tasks provide a genuinely useful and grounded prompt; otherwise it returns a no-op decision.
 - Proactive utterances are saved in chat history and spoken through the existing TTS path. No always-on microphone is introduced by this feature.
+- Added a short, varied voice-mode greeting no more than once per 24 hours. Proactive AI checks are throttled to one request per 10 minutes even when no useful suggestion is returned; speech is discarded if the user disables voice/proactive mode while a request is pending.
 - Updated the regular assistant context to encourage relevant follow-up questions and useful suggestions without forcing a question on every reply or claiming human consciousness.
 - This is a first implementation, not yet device-validated. Remaining validation includes idle timing, TTS interruptions, JSON response robustness, Burmese voice quality, network failure behavior, and wake-word coexistence.
 
