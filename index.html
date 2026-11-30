@@ -239,8 +239,16 @@ async function decryptSyncState(payload,key){
  return data;
 }
 async function workerPost(body){
- const r=await fetch(WORKER_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
- const d=await r.json();if(!r.ok)throw new Error(d.details||d.error||'Cloud Server Error');return d;
+ let r,d;
+ try{
+  r=await fetch(WORKER_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(65000)});
+ }catch(error){
+  if(error.name==='TimeoutError'||error.name==='AbortError')throw new Error('Server တုံ့ပြန်ချိန်ကျော်သွားပါတယ်။ အင်တာနက်စစ်ပြီး ထပ်ကြိုးစားပါ။');
+  throw new Error('Phaw Server သို့ ချိတ်ဆက်မရပါ။ အင်တာနက် သို့မဟုတ် Server အခြေအနေကို စစ်ပါ။');
+ }
+ try{d=await r.json()}catch(error){throw new Error('Server မှ မှန်ကန်သော JSON အဖြေ မရရှိပါ။')}
+ if(!r.ok)throw new Error(d.details||d.error||('Cloud Server Error · HTTP '+r.status));
+ return d;
 }
 async function syncUpload(){
  if(!syncKey||syncBusy||!navigator.onLine)return;
