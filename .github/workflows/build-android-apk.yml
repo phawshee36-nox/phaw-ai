@@ -200,6 +200,30 @@ jobs:
           print("Android manifest identity and core permissions validated.")
           PY
 
+      - name: Validate on-device offline AI implementation
+        run: |
+          python3 - <<'PY'
+          gradle = open("android-app/app/build.gradle", encoding="utf-8").read()
+          kotlin = open("android-app/app/src/main/java/com/phaw/ai/OfflineModelManager.kt", encoding="utf-8").read()
+          activity = open("android-app/app/src/main/java/com/phaw/ai/MainActivity.java", encoding="utf-8").read()
+          html = open("index.html", encoding="utf-8").read()
+          checks = {
+              "Kotlin plugin enabled": "org.jetbrains.kotlin.android" in open("android-app/build.gradle", encoding="utf-8").read() and "org.jetbrains.kotlin.android" in gradle,
+              "LiteRT-LM Android runtime dependency": "com.google.ai.edge.litertlm:litertlm-android:0.18.0" in gradle,
+              "Android minSdk 24 for LiteRT-LM": "minSdk 24" in gradle,
+              "Qwen3 offline model source": "Qwen3-0.6B.litertlm" in kotlin,
+              "Model SHA-256 verification": "c5f39b419192678c6e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108" in kotlin,
+              "Model downloaded outside APK": "appContext.filesDir" in kotlin and ".litertlm" in kotlin,
+              "CPU local inference": "Backend.CPU()" in kotlin and "sendMessage(prompt)" in kotlin,
+              "Native offline bridge": "downloadOfflineModel" in activity and "sendOfflineMessage" in activity,
+              "User-controlled offline mode": 'id="offlineModeToggle"' in html and 'id="offlineModelBtn"' in html,
+              "Offline answer callback": "PhawOfflineAnswer" in html and "PhawOfflineStatus" in html,
+          }
+          for name, ok in checks.items():
+              print(("PASS" if ok else "FAIL") + ": " + name)
+          assert all(checks.values()), "Offline AI validation failed"
+          PY
+
       - name: Build debug APK
         working-directory: android-app
         run: gradle --no-daemon assembleDebug
