@@ -302,6 +302,30 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$PROD_APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$PREVIEW_APK"
 
+      - name: Install and launch preview APK in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb install -r android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk
+            adb logcat -c
+            adb shell monkey -p com.phaw.ai.preview 1
+            for attempt in $(seq 1 30); do
+              if adb shell pidof com.phaw.ai.preview >/dev/null 2>&1; then break; fi
+              sleep 1
+            done
+            adb shell pidof com.phaw.ai.preview
+            adb shell dumpsys activity activities | grep -E "ResumedActivity|mResumedActivity" | grep -q "com.phaw.ai.preview"
+            if adb logcat -d | grep -E "FATAL EXCEPTION|Process: com.phaw.ai.preview"; then
+              echo "Preview app crashed during emulator launch"
+              exit 1
+            fi
+            echo "Preview APK installed and launched successfully in Android emulator."
+
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
