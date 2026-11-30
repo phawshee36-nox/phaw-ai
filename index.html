@@ -104,6 +104,11 @@
       <div class="chat-tools">
         
         <button class="btn secondary" id="webSearchToggle" aria-pressed="false">Web Search: ပိတ်</button>
+        <select class="btn secondary" id="voiceLanguageSelect" aria-label="အသံနားလည်မည့် ဘာသာစကား">
+          <option value="auto">အသံဘာသာစကား · Auto</option>
+          <option value="my">မြန်မာ</option>
+          <option value="en">English</option>
+        </select>
         <button class="btn secondary" id="offlineModeToggle" aria-pressed="false">Offline AI: ပိတ်</button>
         <button class="btn secondary" id="offlineModelBtn">Offline AI မော်ဒယ် ဒေါင်းလုဒ် · 614 MB</button>
         <div class="muted" id="offlineAiStatus" aria-live="polite">စက်ထဲတွင် AI အသုံးပြုရန် မော်ဒယ်ကို တစ်ကြိမ်ဒေါင်းလုဒ်လုပ်ပါ။</div>
@@ -207,6 +212,8 @@ const GOOGLE_SESSION_KEY='phaw-google-session-v1';
 let webSearchEnabled=localStorage.getItem('phaw-web-search-enabled')==='true';
 function updateWebSearchToggle(){const b=document.getElementById('webSearchToggle');if(b){b.textContent='Web Search: '+(webSearchEnabled?'ဖွင့်':'ပိတ်');b.setAttribute('aria-pressed',String(webSearchEnabled))}}
 document.getElementById('webSearchToggle').onclick=()=>{webSearchEnabled=!webSearchEnabled;localStorage.setItem('phaw-web-search-enabled',String(webSearchEnabled));updateWebSearchToggle()};
+const voiceLanguageSelect=document.getElementById('voiceLanguageSelect');
+if(voiceLanguageSelect){voiceLanguageSelect.value=localStorage.getItem('phaw-voice-language')||'auto';voiceLanguageSelect.onchange=()=>localStorage.setItem('phaw-voice-language',voiceLanguageSelect.value)}
 let offlineModeEnabled=localStorage.getItem('phaw-offline-mode-enabled')==='true';
 function updateOfflineModeToggle(){const b=document.getElementById('offlineModeToggle');if(b){b.textContent='Offline AI: '+(offlineModeEnabled?'ဖွင့်':'ပိတ်');b.setAttribute('aria-pressed',String(offlineModeEnabled))}}
 document.getElementById('offlineModeToggle').onclick=()=>{offlineModeEnabled=!offlineModeEnabled;localStorage.setItem('phaw-offline-mode-enabled',String(offlineModeEnabled));updateOfflineModeToggle();};
@@ -524,7 +531,8 @@ async function startCloudVoice(){
     setVoiceStatus('အသံဖိုင်ကို ကြည်လင်သော WAV ပုံစံသို့ ပြောင်းနေသည်...');
     const audio=await convertVoiceToWavBase64(blob);
     if(!audio)throw new Error('WAV အသံဖိုင် ပြောင်းမရပါ။');
-    const result=await workerPost({action:'speech:transcribe',audio});
+    const voiceLanguage=document.getElementById('voiceLanguageSelect')?.value||'auto';
+    const result=await workerPost({action:'speech:transcribe',audio,language:voiceLanguage});
     const input=document.getElementById('chatInput');input.value=result.text;
     setVoiceStatus('အသံကို စာသားပြောင်းပြီးပါပြီ။ Phaw ဆီ ပို့နေသည်...');
     document.getElementById('sendBtn').click();
