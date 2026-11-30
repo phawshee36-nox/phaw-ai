@@ -16,13 +16,13 @@ async function searchWeb(query){
  const response=await fetch("https://html.duckduckgo.com/html/?q="+encodeURIComponent(q),{headers:{"Accept":"text/html","User-Agent":"Mozilla/5.0 (compatible; PhawAI/1.0; +https://phaw-ai.onrender.com)"},signal:AbortSignal.timeout(12000)});
  if(!response.ok)throw new Error("Web Search service returned HTTP "+response.status);
  const html=(await response.text()).slice(0,1200000),results=[];
- const anchors=[...html.matchAll(/<a[^>]*class=["'][^"']*result__a[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\s\\S]*?)<\/a>/gi)];
+ const anchors=[...html.matchAll(/<a[^>]*class=["'][^"']*result__a[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
  for(const match of anchors){
   let url=match[1].replace(/&amp;/g,"&");
   try{const parsed=new URL(url,"https://duckduckgo.com");if(parsed.pathname==="/l/")url=parsed.searchParams.get("uddg")||url;}catch{}
   if(!/^https?:\/\//i.test(url))continue;
   const title=stripSearchHtml(match[2]);if(!title)continue;
-  const snippetMatch=html.slice(match.index,match.index+3500).match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\\S]*?)<\/[^>]+>/i);
+  const snippetMatch=html.slice(match.index,match.index+3500).match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/i);
   const snippet=snippetMatch?stripSearchHtml(snippetMatch[1]):"";
   if(!results.some(x=>x.url===url))results.push({title,url,snippet});
   if(results.length>=5)break;
