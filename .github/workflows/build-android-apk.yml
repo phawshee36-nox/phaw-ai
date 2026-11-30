@@ -101,6 +101,23 @@ jobs:
           assert all(checks.values()), "Google account sync validation failed"
           PY
 
+      - name: Validate opt-in web search wiring
+        run: |
+          python3 - <<'PY'
+          worker = open("cloudflare/worker.js", encoding="utf-8").read()
+          html = open("index.html", encoding="utf-8").read()
+          checks = {
+              "DuckDuckGo search provider": "html.duckduckgo.com/html/" in worker,
+              "Search result count capped": "results.length>=5" in worker,
+              "Search is opt-in in UI": 'id="webSearchToggle"' in html and "phaw-web-search-enabled" in html,
+              "Search query sent to Worker": "searchQuery:webSearchEnabled&&!imageData?v:''" in html,
+              "Sources shown to user": "data.phawSearchResults" in html and "ရင်းမြစ်များ" in html,
+          }
+          for name, ok in checks.items():
+              print(("PASS" if ok else "FAIL") + ": " + name)
+          assert all(checks.values()), "Web search validation failed"
+          PY
+
       - name: Validate Cloudflare Worker JavaScript syntax
         run: node --check cloudflare/worker.js
 
