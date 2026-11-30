@@ -84,38 +84,12 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
         if(requestCode==REQUEST_IMAGE&&fileChooserCallback!=null){Uri[] result=null;if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null)result=new Uri[]{data.getData()};fileChooserCallback.onReceiveValue(result);fileChooserCallback=null;return;}
-        if(requestCode==REQUEST_SCREEN_CAPTURE){if(resultCode==RESULT_OK&&data!=null){screenCapturePending=true;projectionManager=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);mediaProjection=projectionManager.getMediaProjection(resultCode,data);captureOneScreenFrame();}else showScreenAnswer("မျက်နှာပြင်မျှဝေခွင့် မပေးထားပါ။");}
+        if(requestCode==REQUEST_SCREEN_CAPTURE){if(resultCode==RESULT_OK&&data!=null){screenCapturePending=true;Intent capture=new Intent(this,ScreenCaptureService.class);capture.putExtra("resultCode",resultCode);capture.putExtra("resultData",data);if(Build.VERSION.SDK_INT>=26)startForegroundService(capture);else startService(capture);}else showScreenAnswer("မျက်နှာပြင်မျှဝေခွင့် မပေးထားပါ။");}
     }
     private void startScreenShareConsent(){
         if(screenCapturePending)return;
         projectionManager=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);
         new AlertDialog.Builder(this).setTitle("Phaw ကို မျက်နှာပြင်ပြမယ်").setMessage("လက်ရှိမြင်နေရတဲ့ Screen ကို တစ်ကြိမ်တည်း ဖမ်းယူပြီး Phaw ဆီ ပို့ပါမယ်။ Password၊ ကိုယ်ရေးကိုယ်တာအချက်အလက်တွေ မြင်နေရရင် အရင်ပိတ်ပါ။ Android ရဲ့ Screen sharing ခွင့်ပြုချက်ကို သင်ကိုယ်တိုင် အတည်ပြုရပါမယ်။").setNegativeButton("မလုပ်တော့",null).setPositiveButton("ဆက်လုပ်မယ်",(d,w)->startActivityForResult(projectionManager.createScreenCaptureIntent(),REQUEST_SCREEN_CAPTURE)).show();
-    }
-    private void captureOneScreenFrame(){
-        try{
-            DisplayMetrics dm=new DisplayMetrics();getWindowManager().getDefaultDisplay().getRealMetrics(dm);int width=dm.widthPixels,height=dm.heightPixels,density=dm.densityDpi;
-            imageReader=ImageReader.newInstance(width,height,PixelFormat.RGBA_8888,2);
-            virtualDisplay=mediaProjection.createVirtualDisplay("PhawOneTimeScreenCapture",width,height,density,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,imageReader.getSurface(),null,handler);
-            imageReader.setOnImageAvailableListener(reader->{Image image=null;try{
-                image=reader.acquireLatestImage();if(image==null)return;Image.Plane plane=image.getPlanes()[0];ByteBuffer buffer=plane.getBuffer();int pixelStride=plane.getPixelStride(),rowStride=plane.getRowStride(),rowPadding=rowStride-pixelStride*width;
-                Bitmap padded=Bitmap.createBitmap(width+rowPadding/pixelStride,height,Bitmap.Config.ARGB_8888);padded.copyPixelsFromBuffer(buffer);Bitmap bitmap=Bitmap.createBitmap(padded,0,0,width,height);padded.recycle();
-                int max=1280;float scale=Math.min(1f,(float)max/Math.max(width,height));Bitmap small=Bitmap.createScaledBitmap(bitmap,Math.max(1,(int)(width*scale)),Math.max(1,(int)(height*scale)),true);bitmap.recycle();
-                ByteArrayOutputStream out=new ByteArrayOutputStream();small.compress(Bitmap.CompressFormat.JPEG,68,out);small.recycle();String dataUrl="data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
-                closeProjection();askAboutScreen(dataUrl);
-            }catch(Exception e){closeProjection();showScreenAnswer("Screen ဖတ်မရပါ။ "+e.getMessage());}finally{if(image!=null)image.close();}},handler);
-        }catch(Exception e){closeProjection();showScreenAnswer("Screen capture စတင်မရပါ။ "+e.getMessage());}
-    }
-    private void closeProjection(){screenCapturePending=false;try{if(virtualDisplay!=null)virtualDisplay.release();}catch(Exception ignored){}virtualDisplay=null;try{if(imageReader!=null)imageReader.close();}catch(Exception ignored){}imageReader=null;try{if(mediaProjection!=null)mediaProjection.stop();}catch(Exception ignored){}mediaProjection=null;}
-    private void askAboutScreen(String dataUrl){
-        new AlertDialog.Builder(this).setTitle("Phaw က Screen ကို ကြည့်နေပါတယ်").setMessage("လက်ရှိမျက်နှာပြင်ကို တစ်ကြိမ်တည်း ပို့ပြီး ရှင်းပြခိုင်းနေပါတယ်...").setCancelable(false).show();
-        network.execute(()->{HttpURLConnection c=null;try{
-            JSONObject textPart=new JSONObject();textPart.put("type","text");textPart.put("text","ဤပုံသည် အသုံးပြုသူ၏ လက်ရှိဖုန်းမျက်နှာပြင် screenshot ဖြစ်သည်။ မြင်ရသော app၊ စာသားနှင့် အခြေအနေကို တိတိကျကျဖော်ပြပါ။ မမြင်ရသောအရာကို မခန့်မှန်းပါနှင့်။ အသုံးပြုသူကို မြန်မာလို ဖြေပါ။");
-            JSONObject imageUrl=new JSONObject();imageUrl.put("url",dataUrl);JSONObject imagePart=new JSONObject();imagePart.put("type","image_url");imagePart.put("image_url",imageUrl);
-            JSONArray parts=new JSONArray();parts.put(textPart);parts.put(imagePart);JSONObject message=new JSONObject();message.put("role","user");message.put("content",parts);JSONArray messages=new JSONArray();messages.put(message);JSONObject body=new JSONObject();body.put("messages",messages);
-            c=(HttpURLConnection)new URL(API).openConnection();c.setRequestMethod("POST");c.setConnectTimeout(20000);c.setReadTimeout(60000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes("UTF-8"));}
-            int status=c.getResponseCode();InputStream in=status<400?c.getInputStream():c.getErrorStream();ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)bytes.write(buf,0,n);JSONObject result=new JSONObject(new String(bytes.toByteArray(),"UTF-8"));if(status>=400)throw new Exception(result.optString("details",result.optString("error","Vision API error")));
-            String answer=result.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content","Screen အဖြေမရပါ။");showScreenAnswer(answer);
-        }catch(Exception e){showScreenAnswer("Screen ကို ခွဲခြမ်းစိတ်ဖြာမရပါ။ "+e.getMessage());}finally{if(c!=null)c.disconnect();}});
     }
     private void showScreenAnswer(String answer){runOnUiThread(()->{new AlertDialog.Builder(this).setTitle("Phaw AI — Screen အဖြေ").setMessage(answer).setPositiveButton("ပိတ်",null).show();if(textToSpeech!=null)textToSpeech.speak(answer,TextToSpeech.QUEUE_FLUSH,null,"phaw-screen-answer");});}
     @Override protected void onResume(){super.onResume();if(Build.VERSION.SDK_INT>=23&&Settings.canDrawOverlays(this)){Intent i=new Intent(this,FloatingAssistantService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}else if(!overlayPromptShown){overlayPromptShown=true;new AlertDialog.Builder(this).setTitle("Phaw AI Floating ခလုတ်").setMessage("အခြား App တွေပေါ်မှာ Phaw ခလုတ်ပြရန် ခွင့်ပြုချက်လိုပါတယ်။").setNegativeButton("နောက်မှ",null).setPositiveButton("ခွင့်ပြုမယ်",(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())))).show();}}
