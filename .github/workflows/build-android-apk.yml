@@ -200,6 +200,23 @@ jobs:
           print("Android manifest identity and core permissions validated.")
           PY
 
+      - name: Validate Burmese TTS diagnostics
+        run: |
+          python3 - <<'PY'
+          java = open("android-app/app/src/main/java/com/phaw/ai/MainActivity.java", encoding="utf-8").read()
+          html = open("index.html", encoding="utf-8").read()
+          checks = {
+              "Android requests Burmese TTS locale": 'Locale.forLanguageTag("my-MM")' in java,
+              "Missing Burmese voice data reported": "မြန်မာ TTS voice data မရှိသေးပါ" in java,
+              "Native TTS data installer": "ACTION_INSTALL_TTS_DATA" in java,
+              "TTS status bridge": "getBurmeseTtsStatus" in java and "PhawTtsStatus" in html,
+              "TTS data control visible": 'id="installBurmeseTtsData"' in html,
+          }
+          for name, ok in checks.items():
+              print(("PASS" if ok else "FAIL") + ": " + name)
+          assert all(checks.values()), "Burmese TTS diagnostics validation failed"
+          PY
+
       - name: Validate Burmese and English speech language hints
         run: |
           python3 - <<'PY'
