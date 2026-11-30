@@ -64,3 +64,26 @@
 - Passed: live Worker health check; Cloud Sync and Whisper request smoke tests; OpenRouter Burmese chat smoke test; website JavaScript syntax; Screen Vision bridge/static checks; Android manifest validation; debug APK build; APK package identity and signature verification.
 - CI artifact `Phaw-AI-Android-APK` was generated for engineering validation. It is not a Version 1.8 release APK: the production site remains on `main`/Version 1.7, and no real-device Screen Vision test has been completed.
 - Next gate: inspect the CI logs/artifact, finish Google-account-based cloud sync and online search/offline AI design, then install and exercise the APK on the target Android device before release.
+
+## Additional implementation completed after baseline
+
+- Added an opt-in Web Search toggle in chat. The Worker retrieves up to five DuckDuckGo HTML results, passes them as untrusted reference material to the model, and returns source URLs. Search is off by default.
+- Added the isolated Preview website to Worker CORS allow-list; the Preview browser smoke test confirmed the v1.8 page, Burmese chat reply, and no observed CORS/network error.
+- Added browser-side API timeout and JSON/error handling to make failed requests more actionable.
+- Added Google-account-scoped cloud sync. Google ID tokens are verified server-side; account identifiers are SHA-256 hashed; short-lived session tokens are stored hashed with a 30-day expiry; cloud data is encrypted with AES-GCM using a Cloudflare Worker secret before being stored in D1. Existing Sync Code data remains untouched.
+- Applied additive D1 tables for `google_account_data` and `google_sessions`; legacy `sync_data` was preserved.
+- Deployed Worker v1.20 with Preview CORS, Google account sync, and Web Search.
+- CI run #82 passed for the latest app/backend source at the time of this status update. It verified Cloud Sync and Whisper endpoint acceptance (HTTP 200), invalid Google identity rejection (unless edge security blocks the CI-origin request), Google account sync wiring and encryption, opt-in Web Search wiring, Screen Vision bridge checks, proactive voice checks, Android debug APK build, package/version identity, and APK signature v1/v2.
+- Browser automation verified the Preview Website and a live Burmese chat exchange. A separate browser run enabled Web Search, queried Cloudflare Workers AI, received a Burmese answer with a source URL, and turned the toggle back off.
+
+## Still not verified / not complete
+
+- Real Android install and runtime test on the target Redmi K80 Ultra. CI validates the APK build and signature only; it does not install the app on that physical device.
+- Burmese speech recognition quality in a real room and with the phone's actual speech-recognition provider.
+- Burmese TTS voice availability and naturalness on the target device. Android TTS currently requests `my-MM`; actual installed voice quality depends on the device's TTS engine and language data.
+- Screen Vision capture lifecycle, screen rotation/dimensions, and screenshot analysis on the physical device.
+- Google Login and cross-device Cloud Sync with a real user Google account. CI validates code paths and rejects an invalid token; it does not perform an authenticated user login.
+- S'gaw Karen language quality and speech recognition have not been measured.
+- Actual on-device Offline AI inference is not implemented. Current offline capability is cached app-shell/local-data access only. Do not describe it as offline AI.
+- Wake-word operation is app-open only and requires Android speech-recognition services; it is not an always-on background service.
+- Final signed release APK / Play Store release is not prepared. Current APK is a debug/test build.
