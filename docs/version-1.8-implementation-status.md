@@ -28,6 +28,14 @@
 4. Routed the screen-analysis result back into the Phaw chat history so the user can continue asking questions about the captured screen.
 5. Kept the production `main` branch and deployed site unchanged.
 
+## Proactive voice assistant work (2026-11-30)
+- Added an explicit user-controlled `Phaw ကိုယ်တိုင်စကားစ` toggle to the v1.8 chat controls; it is off by default and persists locally.
+- Proactive checks require both proactive mode and voice replies to be enabled, the chat tab to be visible, at least four minutes without user activity, no active recording or pending send, and at least 45 minutes since the last proactive utterance.
+- The assistant is asked to speak only when prior conversation, saved memories, or open tasks provide a genuinely useful and grounded prompt; otherwise it returns a no-op decision.
+- Proactive utterances are saved in chat history and spoken through the existing TTS path. No always-on microphone is introduced by this feature.
+- Updated the regular assistant context to encourage relevant follow-up questions and useful suggestions without forcing a question on every reply or claiming human consciousness.
+- This is a first implementation, not yet device-validated. Remaining validation includes idle timing, TTS interruptions, JSON response robustness, Burmese voice quality, network failure behavior, and wake-word coexistence.
+
 ## Remaining implementation work
 - Verify the Screen Vision bridge and Android MediaProjection lifecycle on a real Android device; inspect captured-image dimensions, rotation, and cleanup behavior.
 - Verify image upload and screenshot understanding end-to-end against the deployed Vision-capable model.
