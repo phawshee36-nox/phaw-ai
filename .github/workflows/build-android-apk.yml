@@ -40,7 +40,7 @@ jobs:
           response="$(curl -fsS https://phaw-ai.phawshee903.workers.dev/)"
           echo "$response"
           echo "$response" | grep -q '"status":"online"'
-          echo "$response" | grep -q '"version":"1.20"'
+          echo "$response" | grep -q '"version":"1.21"'
 
       - name: Smoke-test Cloud Sync and Burmese speech endpoint
         run: |
@@ -225,6 +225,8 @@ jobs:
           checks = {
               "Whisper large-v3-turbo selected": '@cf/openai/whisper-large-v3-turbo' in worker,
               "Whisper receives base64 audio string": "const whisperInput={audio}" in worker,
+              "Worker reports base64 speech input": 'speechInput:"base64"' in worker,
+              "Online assistant has cautious S'gaw Karen guidance": "S'gaw Karen" in worker,
               "Burmese Whisper language hint": 'whisperInput.language=requestedLanguage' in worker and 'requestedLanguage==="my"' in worker,
               "Burmese transcript prompt": "Write the transcript in Burmese script" in worker,
               "Voice language selector": 'id="voiceLanguageSelect"' in html,
@@ -256,6 +258,7 @@ jobs:
               "Offline answer callback": "PhawOfflineAnswer" in html and "PhawOfflineStatus" in html,
               "Offline AI receives local chat memory": "buildContextPrompt" in kotlin and "contextJson" in activity,
               "Offline AI receives memories and tasks": "memories:state.memories.slice(-8)" in html and "tasks:state.tasks.slice(-8)" in html,
+              "Offline assistant has cautious S'gaw Karen guidance": "S'gaw Karen" in kotlin,
               "Java and Kotlin JVM targets aligned": "targetCompatibility JavaVersion.VERSION_17" in gradle and "jvmTarget = '17'" in gradle,
           }
           for name, ok in checks.items():
