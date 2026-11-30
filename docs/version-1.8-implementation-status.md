@@ -48,3 +48,10 @@
 - Local Chat, Memory, and Tasks remain available offline; the app does not falsely claim offline model inference.
 - Burmese/English/S'gaw Karen, voice input/output, and online web search are tested before being marked complete.
 - APK CI succeeds, APK signature/package/version are verified, and real-device installation and smoke tests pass.
+
+
+## First CI validation (2026-11-30)
+- GitHub Actions run #50 completed successfully on `upgrade/version-1.8` at commit `da553df1664a200aaaeae965189d08a9e1d4eaa2`.
+- Passed: live Worker health check; Cloud Sync and Whisper request smoke tests; OpenRouter Burmese chat smoke test; website JavaScript syntax; Screen Vision bridge/static checks; Android manifest validation; debug APK build; APK package identity and signature verification.
+- CI artifact `Phaw-AI-Android-APK` was generated for engineering validation. It is not a Version 1.8 release APK: the production site remains on `main`/Version 1.7, and no real-device Screen Vision test has been completed.
+- Next gate: inspect the CI logs/artifact, finish Google-account-based cloud sync and online search/offline AI design, then install and exercise the APK on the target Android device before release.
