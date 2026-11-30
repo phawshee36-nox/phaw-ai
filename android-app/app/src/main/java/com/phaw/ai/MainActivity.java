@@ -42,6 +42,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileChooserCallback;
     private MediaProjectionManager projectionManager;
     private OfflineModelManager offlineModelManager;
+    private volatile String burmeseTtsStatus="မြန်မာ TTS စစ်ဆေးနေသည်...";
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final ExecutorService network=Executors.newSingleThreadExecutor();
     private final BroadcastReceiver screenResultReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){screenCapturePending=false;String answer=intent.getStringExtra("answer");showScreenAnswer(answer==null?"Screen အဖြေမရရှိပါ။":answer);}};
@@ -50,7 +51,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle savedInstanceState){
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(Color.rgb(23,17,31));getWindow().setNavigationBarColor(Color.rgb(16,13,22));
-        textToSpeech=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&textToSpeech!=null){int r=textToSpeech.setLanguage(Locale.forLanguageTag("my-MM"));if(r==TextToSpeech.LANG_MISSING_DATA||r==TextToSpeech.LANG_NOT_SUPPORTED)textToSpeech.setLanguage(Locale.getDefault());}});
+        textToSpeech=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&textToSpeech!=null){int r=textToSpeech.setLanguage(Locale.forLanguageTag("my-MM"));if(r==TextToSpeech.LANG_MISSING_DATA||r==TextToSpeech.LANG_NOT_SUPPORTED){burmeseTtsStatus="မြန်မာ TTS voice data မရှိသေးပါ။";textToSpeech.setLanguage(Locale.getDefault());}else{burmeseTtsStatus="မြန်မာ TTS language ကို အသုံးပြုနိုင်သည်။ အသံသဘာဝကျမှုကို ဖုန်းပေါ်တွင် စမ်းသပ်ရန်လိုသည်။";}if(webView!=null)webView.post(()->webView.evaluateJavascript("window.PhawTtsStatus&&window.PhawTtsStatus("+JSONObject.quote(burmeseTtsStatus)+")",null));}else{burmeseTtsStatus="Android TTS service မစတင်နိုင်ပါ။";}});
         webView=new WebView(this);webView.setBackgroundColor(Color.rgb(16,13,22));
         WebSettings settings=webView.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setDatabaseEnabled(true);settings.setLoadsImagesAutomatically(true);settings.setMediaPlaybackRequiresUserGesture(false);settings.setSupportZoom(false);settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);
         webView.addJavascriptInterface(new NativeBridge(),"PhawNative");
@@ -83,6 +84,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void downloadOfflineModel(){if(offlineModelManager!=null)offlineModelManager.downloadAndLoad();}
         @JavascriptInterface public void sendOfflineMessage(String text,String contextJson){if(offlineModelManager!=null)offlineModelManager.send(text==null?"":text,contextJson);}
         @JavascriptInterface public boolean isOfflineModelDownloaded(){return offlineModelManager!=null&&offlineModelManager.isModelDownloaded();}
+        @JavascriptInterface public String getBurmeseTtsStatus(){return burmeseTtsStatus;}
+        @JavascriptInterface public void installBurmeseTtsData(){try{startActivity(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA));}catch(Exception error){burmeseTtsStatus="TTS language data screen ဖွင့်မရပါ။";}}
         // Version 1.8: invoke the Android system consent prompt before any screen capture.
         @JavascriptInterface public void requestScreenCapture(){runOnUiThread(()->startScreenShareConsent());}
         @JavascriptInterface public void setWakeWordEnabled(boolean enabled){runOnUiThread(()->{wakeWordEnabled=enabled;if(!enabled){stopSpeechRecognizer();notifyWakeState(false,"Hey Phaw နားထောင်စနစ် ပိတ်ထားသည်။");return;}if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){pendingWakePermission=true;notifyWakeState(false,"မိုက်ခရိုဖုန်းခွင့်ပြုချက် တောင်းနေသည်...");requestAudioPermission();}else{notifyWakeState(true,"Hey Phaw ဖွင့်ထားသည်။ App ဖွင့်ထားချိန်မှာသာ နားထောင်မည်။");if(activityResumed)startWakeWordListening();}});}
