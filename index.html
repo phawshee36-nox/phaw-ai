@@ -578,7 +578,7 @@ document.getElementById('sendBtn').onclick = async () => {
   if((offlineModeEnabled||!navigator.onLine)&&window.PhawNative&&typeof window.PhawNative.sendOfflineMessage==='function'){
     if(pendingImageData){state.messages.push({role:'user',text:v||'ဒီပုံကို ကြည့်ပါ။'});state.messages.push({role:'bot',text:'Offline AI က လက်ရှိစာသားကိုသာ နားလည်နိုင်သေးပါတယ်။ ပုံနားလည်ရန် အင်တာနက်ပြန်ချိတ်ပါ။'});pendingImageData='';document.getElementById('imagePreview').style.display='none';save();return}
     state.messages.push({role:'user',text:v});el.value='';btn.disabled=true;btn.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="30 20"/></svg>';save();
-    window.PhawNative.sendOfflineMessage(v);return;
+    window.PhawNative.sendOfflineMessage(v,JSON.stringify({messages:state.messages.slice(-11,-1).map(m=>({role:m.role,text:m.text||''})),memories:state.memories.slice(-8),tasks:state.tasks.slice(-8)}));return;
   }
   if(!navigator.onLine&&!window.PhawNative){state.messages.push({role:'user',text:v});state.messages.push({role:'bot',text:'Offline AI ကို အသုံးပြုရန် Android APK နှင့် Offline Model လိုအပ်ပါတယ်။'});el.value='';save();return}
   const imageData=pendingImageData;
