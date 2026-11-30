@@ -280,6 +280,7 @@ jobs:
           PREVIEW_APK="android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$PROD_APK" | grep -E "package: name='com.phaw.ai'.*versionCode='9'.*versionName='1.8'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$PREVIEW_APK" | grep -E "package: name='com.phaw.ai.preview'.*versionCode='9'.*versionName='1.8-preview'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$PREVIEW_APK" | grep -q "application-label:'Phaw AI Preview'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$PROD_APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$PREVIEW_APK"
 
