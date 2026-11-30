@@ -202,7 +202,7 @@ async function workerPost(body){
 async function syncUpload(){
  if(!syncKey||syncBusy||!navigator.onLine)return;
  syncBusy=true;setSyncStatus('Cloud သို့ စာဝှက်ပြီး သိမ်းဆည်းနေသည်...');
- try{const encrypted=await encryptSyncState(state,syncKey);const result=await workerPost({action:'sync:put',syncKey,data:encrypted});localStorage.setItem('phaw-ai-sync-updated',String(result.updatedAt||Date.now()));setSyncStatus('Cloud Sync အောင်မြင်သည် · '+new Date(result.updatedAt||Date.now()).toLocaleString())}
+ try{const syncSnapshot=JSON.parse(JSON.stringify(state));syncSnapshot.messages.forEach(message=>{delete message.imageData});const encrypted=await encryptSyncState(syncSnapshot,syncKey);const result=await workerPost({action:'sync:put',syncKey,data:encrypted});localStorage.setItem('phaw-ai-sync-updated',String(result.updatedAt||Date.now()));setSyncStatus('Cloud Sync အောင်မြင်သည် · '+new Date(result.updatedAt||Date.now()).toLocaleString())}
  catch(e){setSyncStatus('Sync မအောင်မြင်ပါ · '+e.message)}
  finally{syncBusy=false}
 }
@@ -305,6 +305,7 @@ document.getElementById('sendBtn').onclick = async () => {
   const el=document.getElementById('chatInput'),btn=document.getElementById('sendBtn'),v=el.value.trim();
   if((!v&&!pendingImageData)||btn.disabled||imageBusy)return;
   const imageData=pendingImageData;
+  state.messages.forEach(message=>{if(message.imageData)delete message.imageData;});
   state.messages.push({role:'user',text:v||'ဒီပုံကို ကြည့်ပြီး ရှင်းပြပါ။',...(imageData?{imageData}: {})});
   pendingImageData='';document.getElementById('imagePreview').style.display='none';document.getElementById('imagePreviewImg').src='';
   el.value='';btn.disabled=true;btn.textContent='စောင့်ပါ...';save();
