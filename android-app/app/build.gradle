@@ -1,5 +1,6 @@
 plugins {
     id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
 }
 
 android {
@@ -8,9 +9,13 @@ android {
 
     defaultConfig {
         applicationId 'com.phaw.ai'
-        minSdk 23
+        minSdk 24
         targetSdk 35
         versionCode 9
         versionName '1.8'
     }
+}
+
+dependencies {
+    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.18.0'
 }
