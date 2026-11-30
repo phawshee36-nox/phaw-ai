@@ -1,5 +1,16 @@
 const ALLOWED_ORIGINS = new Set(["https://phaw-ai.onrender.com","https://phaw-ai-v18-preview.onrender.com","https://phawshee36-nox.github.io","https://localhost","capacitor://localhost"]);
 async function hashSyncKey(key) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2,"0")).join(""); }
+async function verifyGoogleCredential(credential) {
+ if(typeof credential!=="string"||!credential||credential.length>12000) throw new Error("Google credential missing");
+ const response=await fetch("https://oauth2.googleapis.com/tokeninfo?id_token="+encodeURIComponent(credential),{headers:{"Accept":"application/json"},signal:AbortSignal.timeout(10000)});
+ if(!response.ok) throw new Error("Google token verification failed");
+ const token=await response.json();
+ const issuerOk=token.iss==="https://accounts.google.com"||token.iss==="accounts.google.com";
+ if(token.aud!=="34450054365-i8k8as7it5p62it1t3tm8m7suieda1j6.apps.googleusercontent.com"||!issuerOk||Number(token.exp||0)<=Math.floor(Date.now()/1000)||token.email_verified!=="true"||!token.sub||!token.email) throw new Error("Google account is not valid");
+ return token;
+}
+async function hashGoogleSub(sub) { const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("phaw-google-sub-v1:"+sub));return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,"0")).join(""); }
+
 export default { async fetch(request, env) {
  const origin=request.headers.get("Origin");
  if(origin && !ALLOWED_ORIGINS.has(origin)) return new Response(JSON.stringify({error:"Origin not allowed"}),{status:403,headers:{"Content-Type":"application/json; charset=utf-8","Vary":"Origin"}});
@@ -22,15 +33,23 @@ export default { async fetch(request, env) {
    return reply({ok:true,text:transcript,language:result?.transcription_info?.language||"auto",languageProbability:result?.transcription_info?.language_probability??null});
   }
   if(body.action==="auth:google"){
-   const credential=typeof body.credential==="string"?body.credential:"";
-   if(!credential||credential.length>12000) return reply({error:"Invalid Google credential"},400);
-   const verifyResponse=await fetch("https://oauth2.googleapis.com/tokeninfo?id_token="+encodeURIComponent(credential),{headers:{"Accept":"application/json"},signal:AbortSignal.timeout(10000)});
-   if(!verifyResponse.ok) return reply({error:"Google token verification failed",details:"Google က Login Token ကို အတည်ပြုမပေးနိုင်ပါ။ ထပ်ဝင်ကြည့်ပါ။"},401);
-   const token=await verifyResponse.json();
-   const issuerOk=token.iss==="https://accounts.google.com"||token.iss==="accounts.google.com";
-   const expiry=Number(token.exp||0);
-   if(token.aud!=="34450054365-i8k8as7it5p62it1t3tm8m7suieda1j6.apps.googleusercontent.com"||!issuerOk||expiry<=Math.floor(Date.now()/1000)||token.email_verified!=="true"||!token.sub||!token.email) return reply({error:"Google account is not valid",details:"Google အကောင့် သို့မဟုတ် Token အတည်ပြုချက် မမှန်ပါ။"},401);
+   let token;try{token=await verifyGoogleCredential(body.credential)}catch(error){return reply({error:"Google account is not valid",details:error.message},401)}
    return reply({ok:true,user:{sub:token.sub,email:token.email,name:token.name||"",picture:token.picture||"",emailVerified:true}});
+  }
+  if(body.action==="google-sync:get"||body.action==="google-sync:put"){
+   if(!env.DB)return reply({error:"Cloud database is not configured"},503);
+   let token;try{token=await verifyGoogleCredential(body.credential)}catch(error){return reply({error:"Google login required",details:error.message},401)}
+   const subjectHash=await hashGoogleSub(token.sub);
+   if(body.action==="google-sync:get"){
+    const row=await env.DB.prepare("SELECT data_json, schema_version, updated_at FROM google_account_data WHERE google_sub_hash = ?").bind(subjectHash).first();
+    return reply(row?{ok:true,data:JSON.parse(row.data_json),schemaVersion:row.schema_version,updatedAt:row.updated_at}:{ok:true,data:null,updatedAt:0});
+   }
+   if(!body.data||typeof body.data!=="object"||Array.isArray(body.data))return reply({error:"Invalid sync data"},400);
+   const serialized=JSON.stringify(body.data);
+   if(serialized.length>200000)return reply({error:"Sync data is too large"},413);
+   const updatedAt=Date.now();
+   await env.DB.prepare("INSERT INTO google_account_data (google_sub_hash,data_json,schema_version,updated_at,created_at) VALUES (?,?,1,?,?) ON CONFLICT(google_sub_hash) DO UPDATE SET data_json=excluded.data_json,schema_version=excluded.schema_version,updated_at=excluded.updated_at").bind(subjectHash,serialized,updatedAt,updatedAt).run();
+   return reply({ok:true,updatedAt});
   }
   if(body.action==="sync:get"||body.action==="sync:put"){
    if(!env.DB) return reply({error:"Cloud database is not configured"},503);
