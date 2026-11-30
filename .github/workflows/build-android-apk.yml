@@ -108,6 +108,25 @@ jobs:
           assert "image generation" not in html.lower(), "Image generation must remain excluded"
           PY
 
+      - name: Validate proactive voice assistant safeguards
+        run: |
+          python3 - <<'PY'
+          html = open("index.html", encoding="utf-8").read()
+          checks = {
+              "Explicit opt-in control": 'id="proactiveToggle"' in html,
+              "Proactive mode defaults off": "localStorage.getItem('phaw-proactive-enabled')==='true'" in html,
+              "Voice output must be enabled": "!voiceReplyEnabled" in html,
+              "Four-minute idle gate": "4*60*1000" in html,
+              "45-minute cooldown": "45*60*1000" in html,
+              "Visible chat only": "document.visibilityState!=='visible'" in html and "classList.contains('active')" in html,
+              "No proactive capture/mic always-on": "getUserMedia" not in html[html.find("async function proactiveConversationCheck"):html.find("setInterval(proactiveConversationCheck")],
+              "Proactive output saved and spoken": "state.messages.push({role:'bot',text:message,proactive:true})" in html and "speakAnswer(message,true)" in html,
+          }
+          for name, ok in checks.items():
+              print(("PASS" if ok else "FAIL") + ": " + name)
+          assert all(checks.values()), "Proactive voice assistant validation failed"
+          PY
+
       - name: Validate Android manifest permissions and app identity
         run: |
           python3 - <<'PY'
