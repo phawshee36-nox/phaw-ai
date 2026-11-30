@@ -93,8 +93,14 @@ public class MainActivity extends Activity {
             public void onBufferReceived(byte[] b){}
             public void onEndOfSpeech(){if(!wakeMode)sendSpeechError("အသံဖမ်းပြီး စာသားပြောင်းနေသည်...");}
             public void onError(int e){
-                if(wakeMode&&wakeWordEnabled&&activityResumed){handler.postDelayed(()->startWakeWordListening(),900);}
-                else if(!wakeMode){sendSpeechError(e==SpeechRecognizer.ERROR_NO_MATCH?"စကားသံ မကြားရပါ။ ထပ်စမ်းပါ။":"အသံဖမ်းမရပါ။ မိုက်ခရိုဖုန်းနဲ့ Speech Services ကိုစစ်ပါ။");if(wakeWordEnabled&&activityResumed)handler.postDelayed(()->startWakeWordListening(),1300);}
+                if(wakeMode&&wakeWordEnabled&&activityResumed){
+                    if(e==SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED||e==SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE||e==SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS){
+                        wakeWordEnabled=false;notifyWakeState(false,"ဖုန်းရဲ့ Speech Service မှာ မြန်မာဘာသာနားထောင်မှု မရနိုင်ပါ။ Hey Phaw ကို ဖွင့်မရပါ။");
+                    }else{handler.postDelayed(()->startWakeWordListening(),900);}
+                }else if(!wakeMode){
+                    sendSpeechError(e==SpeechRecognizer.ERROR_NO_MATCH?"စကားသံ မကြားရပါ။ ထပ်စမ်းပါ။":"အသံဖမ်းမရပါ။ မိုက်ခရိုဖုန်းနဲ့ Speech Services ကိုစစ်ပါ။");
+                    if(wakeWordEnabled&&activityResumed)handler.postDelayed(()->startWakeWordListening(),1300);
+                }
             }
             public void onResults(Bundle b){
                 ArrayList<String>a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
