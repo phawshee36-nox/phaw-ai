@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     private static final String API="https://phaw-ai.phawshee903.workers.dev";
     private WebView webView;
     private boolean overlayPromptShown=false,screenCapturePending=false,startVoiceAfterLoad=false,webPageReady=false;
+    private boolean wakeWordEnabled=false,activityResumed=false,pendingWakePermission=false;
     private SpeechRecognizer speechRecognizer;
     private PermissionRequest pendingMediaPermission;
     private TextToSpeech textToSpeech;
@@ -68,23 +69,82 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void startListening(){runOnUiThread(()->{if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestAudioPermission();else beginSpeechRecognition();});}
         @JavascriptInterface public void speakText(String text){runOnUiThread(()->{if(textToSpeech!=null&&text!=null&&!text.trim().isEmpty())textToSpeech.speak(text,TextToSpeech.QUEUE_FLUSH,null,"phaw-answer");});}
         @JavascriptInterface public void stopSpeaking(){runOnUiThread(()->{if(textToSpeech!=null)textToSpeech.stop();});}
-        @JavascriptInterface public void stopListening(){runOnUiThread(()->{if(speechRecognizer!=null){try{speechRecognizer.destroy();}catch(Exception ignored){}speechRecognizer=null;}});}
+        @JavascriptInterface public void stopListening(){runOnUiThread(()->stopSpeechRecognizer());}
+        @JavascriptInterface public void setWakeWordEnabled(boolean enabled){runOnUiThread(()->{wakeWordEnabled=enabled;if(!enabled){stopSpeechRecognizer();notifyWakeState(false,"Hey Phaw နားထောင်စနစ် ပိတ်ထားသည်။");return;}if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){pendingWakePermission=true;notifyWakeState(false,"မိုက်ခရိုဖုန်းခွင့်ပြုချက် တောင်းနေသည်...");requestAudioPermission();}else{notifyWakeState(true,"Hey Phaw ဖွင့်ထားသည်။ App ဖွင့်ထားချိန်မှာသာ နားထောင်မည်။");if(activityResumed)startWakeWordListening();}});}
     }
     private void requestAudioPermission(){if(Build.VERSION.SDK_INT>=23&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQUEST_AUDIO);}
-    private void beginSpeechRecognition(){
-        if(!SpeechRecognizer.isRecognitionAvailable(this)){sendSpeechError("ဒီဖုန်းမှာ Speech Recognition ဝန်ဆောင်မှု မရှိသေးပါ။ Google Speech Services ကို စစ်ဆေးပါ။");return;}
-        if(speechRecognizer!=null)speechRecognizer.destroy();speechRecognizer=SpeechRecognizer.createSpeechRecognizer(this);
+    private void beginSpeechRecognition(){startSpeechRecognition(false);}
+    private void startWakeWordListening(){
+        if(!wakeWordEnabled||!activityResumed||checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)return;
+        startSpeechRecognition(true);
+    }
+    private void startSpeechRecognition(boolean wakeMode){
+        if(!SpeechRecognizer.isRecognitionAvailable(this)){
+            if(wakeMode){wakeWordEnabled=false;notifyWakeState(false,"ဒီဖုန်းမှာ Speech Recognition ဝန်ဆောင်မှု မရှိပါ။ Hey Phaw ကို ဖွင့်မရပါ။");}
+            else sendSpeechError("ဒီဖုန်းမှာ Speech Recognition ဝန်ဆောင်မှု မရှိသေးပါ။ Google Speech Services ကို စစ်ဆေးပါ။");
+            return;
+        }
+        stopSpeechRecognizer();
+        speechRecognizer=SpeechRecognizer.createSpeechRecognizer(this);
         speechRecognizer.setRecognitionListener(new RecognitionListener(){
-            public void onReadyForSpeech(Bundle b){}public void onBeginningOfSpeech(){}public void onRmsChanged(float r){}public void onBufferReceived(byte[] b){}public void onEndOfSpeech(){sendSpeechError("အသံဖမ်းပြီး စာသားပြောင်းနေသည်...");}
-            public void onError(int e){sendSpeechError(e==SpeechRecognizer.ERROR_NO_MATCH?"စကားသံ မကြားရပါ။ ထပ်စမ်းပါ။":"အသံဖမ်းမရပါ။ မိုက်ခရိုဖုန်းနဲ့ Speech Services ကိုစစ်ပါ။");}
-            public void onResults(Bundle b){ArrayList<String>a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(a!=null&&!a.isEmpty())webView.evaluateJavascript("window.PhawNativeSpeechResult("+JSONObject.quote(a.get(0))+")",null);else sendSpeechError("စကားသံကို စာသားပြောင်းမရပါ။");}
-            public void onPartialResults(Bundle b){}public void onEvent(int e,Bundle b){}
+            public void onReadyForSpeech(Bundle b){}
+            public void onBeginningOfSpeech(){}
+            public void onRmsChanged(float r){}
+            public void onBufferReceived(byte[] b){}
+            public void onEndOfSpeech(){if(!wakeMode)sendSpeechError("အသံဖမ်းပြီး စာသားပြောင်းနေသည်...");}
+            public void onError(int e){
+                if(wakeMode&&wakeWordEnabled&&activityResumed){handler.postDelayed(()->startWakeWordListening(),900);}
+                else if(!wakeMode){sendSpeechError(e==SpeechRecognizer.ERROR_NO_MATCH?"စကားသံ မကြားရပါ။ ထပ်စမ်းပါ။":"အသံဖမ်းမရပါ။ မိုက်ခရိုဖုန်းနဲ့ Speech Services ကိုစစ်ပါ။");if(wakeWordEnabled&&activityResumed)handler.postDelayed(()->startWakeWordListening(),1300);}
+            }
+            public void onResults(Bundle b){
+                ArrayList<String>a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                String spoken=a!=null&&!a.isEmpty()?a.get(0).trim():"";
+                if(wakeMode){
+                    if(isWakePhrase(spoken)){
+                        String command=removeWakePhrase(spoken);
+                        if(command.isEmpty()){
+                            if(webView!=null)webView.evaluateJavascript("window.PhawWakeWordDetected&&window.PhawWakeWordDetected()",null);
+                            handler.postDelayed(()->{if(wakeWordEnabled&&activityResumed)startSpeechRecognition(false);},350);
+                        }else{
+                            sendSpeechResult(command);
+                            if(wakeWordEnabled&&activityResumed)handler.postDelayed(()->startWakeWordListening(),1400);
+                        }
+                    }else if(wakeWordEnabled&&activityResumed){handler.postDelayed(()->startWakeWordListening(),500);}
+                }else{
+                    if(!spoken.isEmpty())sendSpeechResult(spoken);else sendSpeechError("စကားသံကို စာသားပြောင်းမရပါ။");
+                    if(wakeWordEnabled&&activityResumed)handler.postDelayed(()->startWakeWordListening(),1400);
+                }
+            }
+            public void onPartialResults(Bundle b){}
+            public void onEvent(int e,Bundle b){}
         });
-        Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"my-MM");i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,"my-MM");i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
-        try{speechRecognizer.startListening(i);}catch(Exception e){sendSpeechError("အသံစနစ် စတင်မရပါ။");}
+        Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"my-MM");
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,"my-MM");
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,false);
+        try{speechRecognizer.startListening(i);}
+        catch(Exception e){if(wakeMode&&wakeWordEnabled&&activityResumed)handler.postDelayed(()->startWakeWordListening(),1200);else sendSpeechError("အသံစနစ် စတင်မရပါ။");}
+    }
+    private boolean isWakePhrase(String value){
+        String v=value.toLowerCase(Locale.ROOT).replaceAll("[,!?;:]+"," ").replaceAll("\\s+"," ").trim();
+        return v.contains("hey phaw")||v.contains("heyphaw")||v.contains("ဟေး ဖော")||v.contains("ဟေးဖော");
+    }
+    private String removeWakePhrase(String value){
+        return value.replaceFirst("(?i)hey\\s*phaw|ဟေး\\s*ဖော|ဟေးဖော","").replaceFirst("^[\\s,၊:]+","").trim();
+    }
+    private void sendSpeechResult(String value){
+        if(webView!=null)webView.evaluateJavascript("window.PhawNativeSpeechResult("+JSONObject.quote(value)+")",null);
+    }
+    private void notifyWakeState(boolean enabled,String message){
+        if(webView!=null)webView.evaluateJavascript("window.PhawNativeWakeState&&window.PhawNativeWakeState("+enabled+","+JSONObject.quote(message)+")",null);
+    }
+    private void stopSpeechRecognizer(){
+        if(speechRecognizer!=null){try{speechRecognizer.cancel();speechRecognizer.destroy();}catch(Exception ignored){}speechRecognizer=null;}
     }
     private void sendSpeechError(String message){runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.PhawNativeSpeechError("+JSONObject.quote(message)+")",null);});}
-    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==REQUEST_AUDIO){if(pendingMediaPermission!=null){PermissionRequest pending=pendingMediaPermission;pendingMediaPermission=null;if(grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pending.deny();}else if(grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)beginSpeechRecognition();else sendSpeechError("မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရသေးပါ။");}}
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==REQUEST_AUDIO){boolean granted=grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED;if(pendingMediaPermission!=null){PermissionRequest pending=pendingMediaPermission;pendingMediaPermission=null;if(granted)pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pending.deny();}else if(pendingWakePermission){pendingWakePermission=false;if(granted){notifyWakeState(true,"Hey Phaw ဖွင့်ထားသည်။ App ဖွင့်ထားချိန်မှာသာ နားထောင်မည်။");if(activityResumed)startWakeWordListening();}else{wakeWordEnabled=false;notifyWakeState(false,"မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရသေးပါ။");}}else if(granted)beginSpeechRecognition();else sendSpeechError("မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရသေးပါ။");}}
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
         if(requestCode==REQUEST_IMAGE&&fileChooserCallback!=null){Uri[] result=null;if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null)result=new Uri[]{data.getData()};fileChooserCallback.onReceiveValue(result);fileChooserCallback=null;return;}
@@ -96,8 +156,9 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Phaw ကို မျက်နှာပြင်ပြမယ်").setMessage("လက်ရှိမြင်နေရတဲ့ Screen ကို တစ်ကြိမ်တည်း ဖမ်းယူပြီး Phaw ဆီ ပို့ပါမယ်။ Password၊ ကိုယ်ရေးကိုယ်တာအချက်အလက်တွေ မြင်နေရရင် အရင်ပိတ်ပါ။ Android ရဲ့ Screen sharing ခွင့်ပြုချက်ကို သင်ကိုယ်တိုင် အတည်ပြုရပါမယ်။").setNegativeButton("မလုပ်တော့",null).setPositiveButton("ဆက်လုပ်မယ်",(d,w)->startActivityForResult(projectionManager.createScreenCaptureIntent(),REQUEST_SCREEN_CAPTURE)).show();
     }
     private void showScreenAnswer(String answer){runOnUiThread(()->{new AlertDialog.Builder(this).setTitle("Phaw AI — Screen အဖြေ").setMessage(answer).setPositiveButton("ပိတ်",null).show();if(textToSpeech!=null)textToSpeech.speak(answer,TextToSpeech.QUEUE_FLUSH,null,"phaw-screen-answer");});}
-    @Override protected void onResume(){super.onResume();if(Build.VERSION.SDK_INT>=23&&Settings.canDrawOverlays(this)){Intent i=new Intent(this,FloatingAssistantService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}else if(!overlayPromptShown){overlayPromptShown=true;new AlertDialog.Builder(this).setTitle("Phaw AI Floating ခလုတ်").setMessage("အခြား App တွေပေါ်မှာ Phaw ခလုတ်ပြရန် ခွင့်ပြုချက်လိုပါတယ်။").setNegativeButton("နောက်မှ",null).setPositiveButton("ခွင့်ပြုမယ်",(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())))).show();}}
+    @Override protected void onResume(){super.onResume();activityResumed=true;if(wakeWordEnabled)startWakeWordListening();if(Build.VERSION.SDK_INT>=23&&Settings.canDrawOverlays(this)){Intent i=new Intent(this,FloatingAssistantService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}else if(!overlayPromptShown){overlayPromptShown=true;new AlertDialog.Builder(this).setTitle("Phaw AI Floating ခလုတ်").setMessage("အခြား App တွေပေါ်မှာ Phaw ခလုတ်ပြရန် ခွင့်ပြုချက်လိုပါတယ်။").setNegativeButton("နောက်မှ",null).setPositiveButton("ခွင့်ပြုမယ်",(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())))).show();}}
+    @Override protected void onPause(){activityResumed=false;stopSpeechRecognizer();super.onPause();}
     @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);if(webView!=null)webView.saveState(out);}
     @Override public void onBackPressed(){if(webView!=null&&webView.canGoBack())webView.goBack();else super.onBackPressed();}
-    @Override protected void onDestroy(){if(receiverRegistered){try{unregisterReceiver(screenResultReceiver);}catch(Exception ignored){}receiverRegistered=false;}if(pendingMediaPermission!=null){pendingMediaPermission.deny();pendingMediaPermission=null;}if(speechRecognizer!=null){speechRecognizer.destroy();speechRecognizer=null;}if(textToSpeech!=null){textToSpeech.stop();textToSpeech.shutdown();textToSpeech=null;}if(fileChooserCallback!=null){fileChooserCallback.onReceiveValue(null);fileChooserCallback=null;}if(webView!=null){webView.removeJavascriptInterface("PhawNative");webView.destroy();}network.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){if(receiverRegistered){try{unregisterReceiver(screenResultReceiver);}catch(Exception ignored){}receiverRegistered=false;}if(pendingMediaPermission!=null){pendingMediaPermission.deny();pendingMediaPermission=null;}stopSpeechRecognizer();if(textToSpeech!=null){textToSpeech.stop();textToSpeech.shutdown();textToSpeech=null;}if(fileChooserCallback!=null){fileChooserCallback.onReceiveValue(null);fileChooserCallback=null;}if(webView!=null){webView.removeJavascriptInterface("PhawNative");webView.destroy();}network.shutdownNow();super.onDestroy();}
 }
