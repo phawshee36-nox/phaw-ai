@@ -72,18 +72,18 @@
 - Added browser-side API timeout and JSON/error handling to make failed requests more actionable.
 - Added Google-account-scoped cloud sync. Google ID tokens are verified server-side; account identifiers are SHA-256 hashed; short-lived session tokens are stored hashed with a 30-day expiry; cloud data is encrypted with AES-GCM using a Cloudflare Worker secret before being stored in D1. Existing Sync Code data remains untouched.
 - Applied additive D1 tables for `google_account_data` and `google_sessions`; legacy `sync_data` was preserved.
-- Deployed Worker v1.20 with Preview CORS, Google account sync, and Web Search.
+- Deployed Worker v1.21 with Preview CORS, Google-account sync, opt-in Web Search, and Whisper large-v3-turbo speech transcription.
 - CI run #82 passed for the latest app/backend source at the time of this status update. It verified Cloud Sync and Whisper endpoint acceptance (HTTP 200), invalid Google identity rejection (unless edge security blocks the CI-origin request), Google account sync wiring and encryption, opt-in Web Search wiring, Screen Vision bridge checks, proactive voice checks, Android debug APK build, package/version identity, and APK signature v1/v2.
 - Browser automation verified the Preview Website and a live Burmese chat exchange. A separate browser run verified Web Search freshness: the first run exposed stale results, so the Worker was updated to use browser headers and current-year query expansion. A repeat browser test returned Android 17 with eight source links in Burmese. Search remains opt-in.
 
 ## Still not verified / not complete
 
 - Real Android install and runtime test on the target Redmi K80 Ultra. CI validates the APK build and signature only; it does not install the app on that physical device.
-- Burmese speech recognition quality in a real room and with the phone's actual speech-recognition provider. CI verifies Whisper payload acceptance and schema, not transcript accuracy.
-- Burmese TTS voice availability and naturalness on the target device. Android TTS currently requests `my-MM`; actual installed voice quality depends on the device's TTS engine and language data.
+- Burmese speech recognition quality in a real room and with the phone's actual speech-recognition provider. Worker v1.21 uses Whisper large-v3-turbo with Burmese as the default language hint and Auto/English options; CI verifies payload/schema acceptance, not transcript accuracy.
+- Burmese TTS voice availability and naturalness on the target device. The Android app now checks my-MM support and exposes the Android TTS language-data installer; actual installed voice quality still depends on the device's TTS engine and language data.
 - Screen Vision capture lifecycle, screen rotation/dimensions, and screenshot analysis on the physical device.
 - Google Login and cross-device Cloud Sync with a real user Google account. Backend encryption, session storage, D1 schema and client conflict handling are implemented, but no authenticated user login or two-device restore has been performed.
-- S'gaw Karen language quality and speech recognition have not been measured; this remains a language-quality gap.
+- S'gaw Karen text-response guidance has been added to the online and offline prompts, but quality has not been measured. Whisper's voice-language selector currently supports Auto, Burmese and English only; S'gaw Karen speech recognition/TTS remains unsupported.
 - On-device Offline AI integration is now in progress: LiteRT-LM 0.18.0 and Qwen3-0.6B (614 MB) download/verification/native bridge code have been added to the v1.8 branch. The first APK build failed due Java/Kotlin JVM target mismatch; the target was aligned to JVM 17 and the next CI build is pending. No offline inference has yet been run on the Redmi K80 Ultra.
 - Wake-word operation is app-open only and requires Android speech-recognition services; it is not an always-on background service.
 - Final signed release APK / Play Store release is not prepared. Current CI artifacts are debug/test builds only.
@@ -96,3 +96,12 @@
 - Added explicit Offline AI mode and a one-time model download control. When offline, text prompts route to the local model; image understanding remains online-only.
 - The model is approximately 614 MB. The user must download it once on the Android device while online. The local model is a compact assistant and must not be represented as equal to the online model.
 - First compile exposed a Java/Kotlin JVM target mismatch. Both were aligned to JVM 17; final compilation and real-device inference remain pending.
+
+
+## Latest speech and offline integration updates (2026-11-30)
+- Upgraded the online speech backend to Cloudflare Workers AI Whisper large-v3-turbo. The Worker accepts the browser's base64 WAV payload, passes the base64 string to the model, and accepts language hints.
+- Added a voice-language selector defaulting to Burmese, with Auto and English choices. The Worker supplies a Burmese transcription prompt when my is selected.
+- Added Android TTS diagnostics for the my-MM locale and a control that opens the Android TTS language-data installer. This checks language availability only; it does not prove natural Burmese pronunciation.
+- Added cautious S'gaw Karen text-response guidance to both online and offline assistants. S'gaw Karen language quality remains unmeasured, and speech support is not available in the current selector.
+- Offline model context now includes up to ten recent messages, eight memories, and eight tasks on the first local inference turn after app start.
+- Worker v1.21 is live and its health endpoint reports Whisper large-v3-turbo with base64 input.
