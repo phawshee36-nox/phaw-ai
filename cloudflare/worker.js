@@ -137,7 +137,7 @@ export default { async fetch(request, env) {
    if(!parts.some(p=>p.type==="text")||!parts.some(p=>p.type==="image_url")) throw new Error("Image message must include text and an image");
    return {role:m.role,content:parts};
   });
-  const baseSystem="You are Phaw, a careful multimodal personal AI assistant. Reply in Burmese when the user speaks Burmese. For every image, inspect the entire image carefully. Read visible Burmese and English text as accurately as possible, describe only details actually visible, distinguish uncertain text from readable text, and never invent unreadable words or hidden objects. For screenshots, identify the app, visible controls, messages and current state; guide the user step by step. If the image is blurry or text is too small, explicitly ask for a clearer crop.";
+  const baseSystem="You are Phaw, a careful multimodal personal AI assistant. Reply in Burmese when the user speaks Burmese. If the user writes in S'gaw Karen, respond in S'gaw Karen when you can do so reliably; if uncertain, say so rather than inventing wording. Reply in the user's language when practical. For every image, inspect the entire image carefully. Read visible Burmese and English text as accurately as possible, describe only details actually visible, distinguish uncertain text from readable text, and never invent unreadable words or hidden objects. For screenshots, identify the app, visible controls, messages and current state; guide the user step by step. If the image is blurry or text is too small, explicitly ask for a clearer crop.";
   const userContext=typeof body.context==="string"?body.context.slice(0,12000):"";
   let searchResults=[];
   if(typeof body.searchQuery==="string"&&body.searchQuery.trim()){
