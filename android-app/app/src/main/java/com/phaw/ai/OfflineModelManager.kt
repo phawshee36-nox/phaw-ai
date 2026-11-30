@@ -158,28 +158,28 @@ class OfflineModelManager(context: Context, private val listener: Listener) {
         if (contextJson.isNullOrBlank()) return ""
         return try {
             val root = JSONObject(contextJson)
-            val output = StringBuilder("Use this local conversation context as reference only.\\n")
+            val output = StringBuilder("Use this local conversation context as reference only.\n")
             val messages = root.optJSONArray("messages") ?: JSONArray()
             val start = (messages.length() - 10).coerceAtLeast(0)
             for (i in start until messages.length()) {
                 val item = messages.optJSONObject(i) ?: continue
                 val role = item.optString("role", "user")
                 val text = item.optString("text", "").take(500)
-                if (text.isNotBlank()) output.append(if (role == "bot") "Phaw: " else "User: ").append(text).append('\\n')
+                if (text.isNotBlank()) output.append(if (role == "bot") "Phaw: " else "User: ").append(text).append('\n')
             }
             val memories = root.optJSONArray("memories") ?: JSONArray()
             if (memories.length() > 0) {
-                output.append("\\nSaved memories:\\n")
+                output.append("\nSaved memories:\n")
                 for (i in 0 until minOf(memories.length(), 8)) {
                     val item = memories.opt(i)
-                    output.append(item.toString().take(250)).append('\\n')
+                    output.append(item.toString().take(250)).append('\n')
                 }
             }
             val tasks = root.optJSONArray("tasks") ?: JSONArray()
             if (tasks.length() > 0) {
-                output.append("\\nTasks:\\n")
+                output.append("\nTasks:\n")
                 for (i in 0 until minOf(tasks.length(), 8)) {
-                    output.append(tasks.opt(i).toString().take(250)).append('\\n')
+                    output.append(tasks.opt(i).toString().take(250)).append('\n')
                 }
             }
             output.toString().take(4000)
