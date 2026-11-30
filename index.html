@@ -372,7 +372,7 @@ document.getElementById('sendBtn').onclick = async () => {
     const messages=state.messages.filter(x=>x.role==='user'||x.role==='bot').slice(-20).map(x=>{
       const content=x.imageData?[{type:'text',text:x.text||'ဒီပုံကို ကြည့်ပြီး ရှင်းပြပါ။'},{type:'image_url',image_url:{url:x.imageData}}]:x.text;
       return {role:x.role==='bot'?'assistant':'user',content};
-    })];
+    });
     const response=await fetch('https://phaw-ai.phawshee903.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,context:assistantContext})});
     const data=await response.json();if(!response.ok)throw new Error(data.details||data.error||'API Error');
     const answer=data.choices?.[0]?.message?.content;
