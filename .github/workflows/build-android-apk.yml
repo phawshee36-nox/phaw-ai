@@ -214,7 +214,7 @@ jobs:
               "Qwen3 offline model source": "Qwen3-0.6B.litertlm" in kotlin,
               "Model SHA-256 verification": "c5f39b419192678c6e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108" in kotlin,
               "Model downloaded outside APK": "appContext.filesDir" in kotlin and ".litertlm" in kotlin,
-              "CPU local inference": "Backend.CPU()" in kotlin and "sendMessage(prompt)" in kotlin,
+              "CPU local inference": "Backend.CPU()" in kotlin and "sendMessage(fullPrompt)" in kotlin,
               "Native offline bridge": "downloadOfflineModel" in activity and "sendOfflineMessage" in activity,
               "User-controlled offline mode": 'id="offlineModeToggle"' in html and 'id="offlineModelBtn"' in html,
               "Offline answer callback": "PhawOfflineAnswer" in html and "PhawOfflineStatus" in html,
