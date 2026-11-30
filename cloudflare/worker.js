@@ -34,21 +34,40 @@ export default { async fetch(request, env) {
   }
   if(body.action==="auth:google"){
    let token;try{token=await verifyGoogleCredential(body.credential)}catch(error){return reply({error:"Google account is not valid",details:error.message},401)}
-   return reply({ok:true,user:{sub:token.sub,email:token.email,name:token.name||"",picture:token.picture||"",emailVerified:true}});
+   if(!env.DB||!env.SYNC_ENCRYPTION_KEY)return reply({error:"Google cloud sync is not configured"},503);
+   const sessionBytes=crypto.getRandomValues(new Uint8Array(32));
+   const sessionToken=Array.from(sessionBytes,b=>b.toString(16).padStart(2,"0")).join("");
+   const sessionHash=await hashSyncKey(sessionToken),subjectHash=await hashGoogleSub(token.sub);
+   const now=Date.now(),expiresAt=now+30*24*60*60*1000;
+   await env.DB.prepare("DELETE FROM google_sessions WHERE expires_at <= ?").bind(now).run();
+   await env.DB.prepare("INSERT INTO google_sessions (token_hash,google_sub_hash,expires_at,created_at) VALUES (?,?,?,?)").bind(sessionHash,subjectHash,expiresAt,now).run();
+   return reply({ok:true,user:{sub:token.sub,email:token.email,name:token.name||"",picture:token.picture||"",emailVerified:true},sessionToken,expiresAt});
   }
   if(body.action==="google-sync:get"||body.action==="google-sync:put"){
-   if(!env.DB)return reply({error:"Cloud database is not configured"},503);
-   let token;try{token=await verifyGoogleCredential(body.credential)}catch(error){return reply({error:"Google login required",details:error.message},401)}
-   const subjectHash=await hashGoogleSub(token.sub);
+   if(!env.DB||!env.SYNC_ENCRYPTION_KEY)return reply({error:"Google cloud sync is not configured"},503);
+   const sessionToken=typeof body.sessionToken==="string"?body.sessionToken:"";
+   if(!/^[a-f0-9]{64}$/i.test(sessionToken))return reply({error:"Google session missing. Please sign in again."},401);
+   const sessionHash=await hashSyncKey(sessionToken),now=Date.now();
+   const session=await env.DB.prepare("SELECT google_sub_hash FROM google_sessions WHERE token_hash = ? AND expires_at > ?").bind(sessionHash,now).first();
+   if(!session)return reply({error:"Google session expired. Please sign in again."},401);
+   const rawKey=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(env.SYNC_ENCRYPTION_KEY));
+   const encryptionKey=await crypto.subtle.importKey("raw",rawKey,{name:"AES-GCM"},false,["encrypt","decrypt"]);
+   const toBase64=bytes=>{let binary="";for(const b of new Uint8Array(bytes))binary+=String.fromCharCode(b);return btoa(binary)};
    if(body.action==="google-sync:get"){
-    const row=await env.DB.prepare("SELECT data_json, schema_version, updated_at FROM google_account_data WHERE google_sub_hash = ?").bind(subjectHash).first();
-    return reply(row?{ok:true,data:JSON.parse(row.data_json),schemaVersion:row.schema_version,updatedAt:row.updated_at}:{ok:true,data:null,updatedAt:0});
+    const row=await env.DB.prepare("SELECT data_ciphertext,data_iv,schema_version,updated_at FROM google_account_data WHERE google_sub_hash = ?").bind(session.google_sub_hash).first();
+    if(!row)return reply({ok:true,data:null,updatedAt:0});
+    const iv=Uint8Array.from(atob(row.data_iv),c=>c.charCodeAt(0));
+    const ciphertext=Uint8Array.from(atob(row.data_ciphertext),c=>c.charCodeAt(0));
+    const plaintext=await crypto.subtle.decrypt({name:"AES-GCM",iv},encryptionKey,ciphertext);
+    return reply({ok:true,data:JSON.parse(new TextDecoder().decode(plaintext)),schemaVersion:row.schema_version,updatedAt:row.updated_at});
    }
    if(!body.data||typeof body.data!=="object"||Array.isArray(body.data))return reply({error:"Invalid sync data"},400);
    const serialized=JSON.stringify(body.data);
    if(serialized.length>200000)return reply({error:"Sync data is too large"},413);
+   const iv=crypto.getRandomValues(new Uint8Array(12));
+   const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},encryptionKey,new TextEncoder().encode(serialized));
    const updatedAt=Date.now();
-   await env.DB.prepare("INSERT INTO google_account_data (google_sub_hash,data_json,schema_version,updated_at,created_at) VALUES (?,?,1,?,?) ON CONFLICT(google_sub_hash) DO UPDATE SET data_json=excluded.data_json,schema_version=excluded.schema_version,updated_at=excluded.updated_at").bind(subjectHash,serialized,updatedAt,updatedAt).run();
+   await env.DB.prepare("INSERT INTO google_account_data (google_sub_hash,data_ciphertext,data_iv,schema_version,updated_at,created_at) VALUES (?,?,?,1,?,?) ON CONFLICT(google_sub_hash) DO UPDATE SET data_ciphertext=excluded.data_ciphertext,data_iv=excluded.data_iv,schema_version=1,updated_at=excluded.updated_at").bind(session.google_sub_hash,toBase64(ciphertext),toBase64(iv),updatedAt,updatedAt).run();
    return reply({ok:true,updatedAt});
   }
   if(body.action==="sync:get"||body.action==="sync:put"){
