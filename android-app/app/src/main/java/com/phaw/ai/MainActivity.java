@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void stopSpeaking(){runOnUiThread(()->{if(textToSpeech!=null)textToSpeech.stop();});}
         @JavascriptInterface public void stopListening(){runOnUiThread(()->stopSpeechRecognizer());}
         @JavascriptInterface public void downloadOfflineModel(){if(offlineModelManager!=null)offlineModelManager.downloadAndLoad();}
-        @JavascriptInterface public void sendOfflineMessage(String text){if(offlineModelManager!=null)offlineModelManager.send(text==null?"":text);}
+        @JavascriptInterface public void sendOfflineMessage(String text,String contextJson){if(offlineModelManager!=null)offlineModelManager.send(text==null?"":text,contextJson);}
         @JavascriptInterface public boolean isOfflineModelDownloaded(){return offlineModelManager!=null&&offlineModelManager.isModelDownloaded();}
         // Version 1.8: invoke the Android system consent prompt before any screen capture.
         @JavascriptInterface public void requestScreenCapture(){runOnUiThread(()->startScreenShareConsent());}
