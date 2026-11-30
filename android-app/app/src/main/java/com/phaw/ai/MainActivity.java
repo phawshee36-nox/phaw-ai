@@ -78,7 +78,19 @@ public class MainActivity extends Activity {
                 fileChooserCallback = callback;
                 Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("image/*");
+                intent.setType("*/*");
+                String[] accepted = params.getAcceptTypes();
+                if (accepted != null && accepted.length > 0) {
+                    java.util.ArrayList<String> mimeTypes = new java.util.ArrayList<>();
+                    for (String item : accepted) {
+                        if (item == null) continue;
+                        for (String type : item.split(",")) {
+                            String clean = type.trim();
+                            if (clean.contains("/") && !mimeTypes.contains(clean)) mimeTypes.add(clean);
+                        }
+                    }
+                    if (!mimeTypes.isEmpty()) intent.putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes.toArray(new String[0]));
+                }
                 try { startActivityForResult(Intent.createChooser(intent, "Phaw AI အတွက် ပုံရွေးပါ"), REQUEST_IMAGE); }
                 catch (Exception e) { fileChooserCallback = null; callback.onReceiveValue(null); return false; }
                 return true;
