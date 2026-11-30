@@ -26,7 +26,7 @@
      .row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}.row input{flex:1}.item{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.item main{flex:1}.item small{display:block;color:var(--muted);margin-top:4px}.check{accent-color:var(--purple);width:18px;height:18px;margin-top:3px}.tag{font-size:11px;color:var(--purple2);background:#352543;padding:5px 8px;border-radius:9px}.empty{padding:22px;text-align:center;color:var(--muted);font-size:13px}
      .bottom{position:fixed;bottom:0;left:0;right:0;padding:11px 14px calc(11px + env(safe-area-inset-bottom));background:rgba(16,13,22,.97);backdrop-filter:blur(14px);border-top:1px solid var(--line);z-index:5}.bottom-inner{max-width:730px;margin:auto;display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:11px}
      .notice{border-left:3px solid var(--purple);padding:11px 13px;background:#241c2e;border-radius:10px;font-size:12px;color:var(--muted);line-height:1.6}.approval{border:1px solid #795a36;background:#2b2118;border-radius:14px;padding:12px;margin:9px 0}.approval p{margin:6px 0 10px;font-size:13px}.setting{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.setting:last-child{border:0}.setting small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
-     .chat-tools{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:8px}.chat-tools .btn{padding:9px 11px}.image-preview{display:none;margin:8px 0;padding:9px;border:1px solid var(--line);border-radius:13px;background:#211a2b}.image-preview img{max-width:100%;max-height:180px;border-radius:10px}.message-image{display:block;max-width:min(220px,70vw);max-height:280px;object-fit:contain;border-radius:12px;margin-top:7px}.voice-status{font-size:12px;color:var(--purple2);min-height:18px;margin-top:7px}
+     select{background:#17121e;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:9px;max-width:100%}.chat-tools{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:8px}.chat-tools .btn{padding:9px 11px}.image-preview{display:none;margin:8px 0;padding:9px;border:1px solid var(--line);border-radius:13px;background:#211a2b}.image-preview img{max-width:100%;max-height:180px;border-radius:10px}.message-image{display:block;max-width:min(220px,70vw);max-height:280px;object-fit:contain;border-radius:12px;margin-top:7px}.voice-status{font-size:12px;color:var(--purple2);min-height:18px;margin-top:7px}
      @media(max-width:380px){.app{padding-left:10px;padding-right:10px}.card{padding:13px}.tab{font-size:11px}.bubble{max-width:94%}.bottom-inner{font-size:10px}}
      @media(min-width:600px){.app{padding-left:22px;padding-right:22px}.tabs{gap:10px}.tab{font-size:14px}}
    </style>
@@ -49,7 +49,7 @@
         <circle class="core" cx="24" cy="24" r="2.1" fill="#fff4ff"/>
       </svg>
     </div>
-    <div><h1>Phaw AI</h1><div class="sub">ကိုယ်ပိုင် AI လက်ထောက် · Version 0.2</div></div>
+    <div><h1>Phaw AI</h1><div class="sub">ကိုယ်ပိုင် AI လက်ထောက် · Version 0.3</div></div>
     <div class="status" id="netStatus">စစ်ဆေးနေသည်</div>
   </header>
 
@@ -92,6 +92,9 @@
       <div class="chat-tools">
         <button class="btn secondary" id="imageBtn">🖼️ ပုံပို့မယ်</button>
         <button class="btn secondary" id="voiceToggle">🔊 အသံပြန်ဖတ်: ပိတ်</button>
+        <button class="btn secondary" id="speakLastBtn">နောက်ဆုံးအဖြေ ဖတ်မယ်</button>
+        <button class="btn secondary" id="stopSpeakBtn">အသံရပ်မယ်</button>
+        <label class="muted" for="speechRate">အသံအမြန်နှုန်း</label><select id="speechRate" aria-label="အသံအမြန်နှုန်း"><option value="0.8">နှေး</option><option value="1" selected>ပုံမှန်</option><option value="1.15">မြန်</option><option value="1.3">ပိုမြန်</option></select>
         <input id="imageInput" type="file" accept="image/*" hidden>
       </div>
       <div class="image-preview" id="imagePreview"><img id="imagePreviewImg" alt="ပို့မည့်ပုံ"><div class="row" style="margin-top:6px"><span class="muted" id="imagePreviewName">ပုံရွေးပြီးပါပြီ</span><button class="btn danger" id="removeImage">ဖယ်မယ်</button></div></div>
@@ -259,6 +262,7 @@ function render(){
 let pendingImageData='';
 let voiceReplyEnabled=false;
 let imageBusy=false;
+let lastSpokenText='';
 function setVoiceStatus(s){const e=document.getElementById('voiceStatus');if(e)e.textContent=s}
 document.getElementById('imageBtn').onclick=()=>document.getElementById('imageInput').click();
 document.getElementById('imageInput').onchange=async e=>{
@@ -282,7 +286,7 @@ document.getElementById('removeImage').onclick=()=>{pendingImageData='';document
 document.getElementById('voiceToggle').onclick=()=>{
  voiceReplyEnabled=!voiceReplyEnabled;
  document.getElementById('voiceToggle').textContent='🔊 အသံပြန်ဖတ်: '+(voiceReplyEnabled?'ဖွင့်':'ပိတ်');
- if(!voiceReplyEnabled&&window.PhawNative)window.PhawNative.stopSpeaking();
+ if(!voiceReplyEnabled){if(window.PhawNative)window.PhawNative.stopSpeaking();if('speechSynthesis' in window)window.speechSynthesis.cancel()}
  setVoiceStatus(voiceReplyEnabled?'Phaw ရဲ့အဖြေကို အသံနဲ့ဖတ်ပေးမယ်။':'အသံပြန်ဖတ်ခြင်း ပိတ်ထားသည်။');
 };
 let cloudRecorder=null,cloudStream=null,cloudChunks=[],cloudRecordTimer=null;
@@ -318,7 +322,33 @@ document.getElementById('micBtn').onclick=()=>{
  if(cloudRecorder&&cloudRecorder.state==='recording'){cloudRecorder.stop();return}
  startCloudVoice();
 };
-function speakAnswer(text){if(voiceReplyEnabled&&window.PhawNative)window.PhawNative.speakText(text)}
+function stopPhawSpeech(){
+ if(window.PhawNative?.stopSpeaking)window.PhawNative.stopSpeaking();
+ if('speechSynthesis' in window)window.speechSynthesis.cancel();
+}
+function speakAnswer(text){
+ lastSpokenText=String(text||'');
+ if(!voiceReplyEnabled)return;
+ if(window.PhawNative?.speakText){window.PhawNative.speakText(lastSpokenText);return}
+ if(!('speechSynthesis' in window)){setVoiceStatus('ဒီ Browser မှာ အသံဖတ်စနစ် မရနိုင်ပါ။');return}
+ window.speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(lastSpokenText);
+ utterance.lang='my-MM';
+ utterance.rate=Number(document.getElementById('speechRate')?.value||1);
+ utterance.onstart=()=>setVoiceStatus('Phaw က အသံနဲ့ ဖြေနေပါတယ်...');
+ utterance.onend=()=>setVoiceStatus('အသံဖတ်ပြီးပါပြီ။');
+ utterance.onerror=()=>setVoiceStatus('အသံဖတ်မရပါ။ ဖုန်းရဲ့ Text-to-Speech ဘာသာစကားကို စစ်ဆေးပါ။');
+ const voices=window.speechSynthesis.getVoices();
+ const myVoice=voices.find(v=>/^my([-_]|$)/i.test(v.lang));
+ if(myVoice)utterance.voice=myVoice;
+ window.speechSynthesis.speak(utterance);
+}
+document.getElementById('speakLastBtn').onclick=()=>{
+ const latest=[...state.messages].reverse().find(m=>m.role==='bot');
+ if(!latest){setVoiceStatus('ဖတ်ရန် Phaw ရဲ့အဖြေ မရှိသေးပါ။');return}
+ speakAnswer(latest.text);
+};
+document.getElementById('stopSpeakBtn').onclick=()=>{stopPhawSpeech();setVoiceStatus('အသံဖတ်ခြင်း ရပ်လိုက်ပါပြီ။')};
 document.getElementById('sendBtn').onclick = async () => {
   const el=document.getElementById('chatInput'),btn=document.getElementById('sendBtn'),v=el.value.trim();
   if((!v&&!pendingImageData)||btn.disabled||imageBusy)return;
