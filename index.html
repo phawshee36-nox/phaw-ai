@@ -273,6 +273,24 @@ function setVoiceStatus(s){const e=document.getElementById('voiceStatus');if(e)e
 function updateWakeWordButton(){const b=document.getElementById('heyPhawToggle');if(b)b.textContent='Hey Phaw: '+(wakeWordEnabled?'ဖွင့်':'ပိတ်')}
 window.PhawNativeWakeState=function(enabled,message){wakeWordEnabled=!!enabled;updateWakeWordButton();if(message)setVoiceStatus(message)};
 window.PhawWakeWordDetected=function(){go('chat');document.getElementById('recordingPanel').classList.add('active');document.getElementById('recordingTime').textContent='LIVE';const mic=document.getElementById('micBtn');mic.classList.add('recording');mic.innerHTML='<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';setVoiceStatus('Hey Phaw ကြားပါပြီ။ ပြောချင်တာကို ဆက်ပြောပါ။')};
+window.PhawDeviceActionResult=function(message){state.messages.push({role:'bot',text:String(message||'လုပ်ဆောင်ချက် ပြီးပါပြီ။')});save();speakAnswer(String(message||''))};
+function detectDeviceCommand(raw){
+ const t=String(raw||'').toLowerCase().trim();
+ const opening=/(ဖွင့်|ဖွင့်|ဖွင့်ပေး|ဖွင့်ပေး|open|launch|start)/.test(t);
+ if(/(ဓာတ်မီး|မီး|flashlight|torch)/.test(t)){
+  if(/(ပိတ်|ပိတ်ပေး|off|turn off)/.test(t))return {action:'flashlight_off',payload:''};
+  if(opening||/(on|turn on)/.test(t))return {action:'flashlight_on',payload:''};
+ }
+ if(/(ကင်မရာ|camera)/.test(t)&&opening)return {action:'camera',payload:''};
+ if(/(မြေပုံ|maps?|google maps)/.test(t)&&opening){const m=t.match(/(?:to|သို့|ကို)\\s*(.+)$/i);return {action:'maps',payload:m?m[1]:''}}
+ if(/(browser|chrome|အင်တာနက်)/.test(t)&&opening)return {action:'browser',payload:''};
+ if(/youtube/.test(t)&&opening)return {action:'youtube',payload:''};
+ if(/(ဆက်တင်|settings?)/.test(t)&&opening)return {action:'settings',payload:''};
+ if(/(ပြခန်း|gallery|ဓာတ်ပုံတွေ|ပုံတွေ)/.test(t)&&opening)return {action:'gallery',payload:''};
+ if(/(calendar|ပြက္ခဒိန်)/.test(t)&&opening)return {action:'calendar',payload:''};
+ if(/(ဖုန်းခေါ်|နံပါတ်ခေါ်|dial|call)/.test(t)){const m=t.match(/[+]?[(]?[0-9][0-9()\\s-]{5,}[0-9]/);return {action:'dialer',payload:m?m[0].replace(/[()\\s-]/g,''):''}}
+ return null;
+}
 document.getElementById('heyPhawToggle').onclick=()=>{if(!window.PhawNative||typeof window.PhawNative.setWakeWordEnabled!=='function'){setVoiceStatus('Hey Phaw နားထောင်စနစ်ကို Android APK မှာသာ အသုံးပြုနိုင်ပါတယ်။');return}window.PhawNative.setWakeWordEnabled(!wakeWordEnabled)};
 document.getElementById('imageBtn').onclick=()=>document.getElementById('imageInput').click();
 document.getElementById('imageInput').onchange=async e=>{
@@ -389,6 +407,11 @@ document.getElementById('stopSpeakBtn').onclick=()=>{stopPhawSpeech();setVoiceSt
 document.getElementById('sendBtn').onclick = async () => {
   const el=document.getElementById('chatInput'),btn=document.getElementById('sendBtn'),v=el.value.trim();
   if((!v&&!pendingImageData)||btn.disabled||imageBusy)return;
+  const deviceAction=v?detectDeviceCommand(v):null;
+  if(deviceAction&&window.PhawNative&&typeof window.PhawNative.performDeviceAction==='function'){
+    state.messages.push({role:'user',text:v});el.value='';save();
+    window.PhawNative.performDeviceAction(deviceAction.action,deviceAction.payload);return;
+  }
   const imageData=pendingImageData;
   state.messages.forEach(message=>{if(message.imageData)delete message.imageData;});
   state.messages.push({role:'user',text:v||'ဒီပုံကို ကြည့်ပြီး ရှင်းပြပါ။',...(imageData?{imageData}: {})});
