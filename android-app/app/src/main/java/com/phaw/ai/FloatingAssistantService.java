@@ -76,10 +76,12 @@ public class FloatingAssistantService extends Service {
         LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setPadding(0,dp(10),0,0);
         voiceButton=button("🎙️  ပြောမယ်",Color.rgb(105,61,139));row.addView(voiceButton,new LinearLayout.LayoutParams(0,-2,1));speakerButton=button("🔊 ဖွင့်",Color.rgb(64,54,75));LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,-2,1);sp.leftMargin=dp(6);row.addView(speakerButton,sp);root.addView(row);
         LinearLayout row2=new LinearLayout(this);row2.setOrientation(LinearLayout.HORIZONTAL);row2.setPadding(0,dp(7),0,0);
-        TextView open=button("စာ/ပုံ Chat ဖွင့်",Color.rgb(64,54,75));row2.addView(open,new LinearLayout.LayoutParams(0,-2,1));
-        TextView close=button("ပိတ်",Color.rgb(104,49,64));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(75),-2);cp.leftMargin=dp(6);row2.addView(close,cp);root.addView(row2);
+        TextView open=button("စာ/ပုံ Chat",Color.rgb(64,54,75));row2.addView(open,new LinearLayout.LayoutParams(0,-2,1));
+        TextView screen=button("စခရင်ကြည့်",Color.rgb(78,61,104));LinearLayout.LayoutParams scp=new LinearLayout.LayoutParams(0,-2,1);scp.leftMargin=dp(6);row2.addView(screen,scp);
+        TextView close=button("ပိတ်",Color.rgb(104,49,64));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(58),-2);cp.leftMargin=dp(6);row2.addView(close,cp);root.addView(row2);
         voiceButton.setOnClickListener(v->startListening());speakerButton.setOnClickListener(v->{voiceOutput=!voiceOutput;speakerButton.setText(voiceOutput?"🔊 ဖွင့်":"🔇 ပိတ်");if(!voiceOutput&&tts!=null)tts.stop();});
         open.setOnClickListener(v->{hidePanel();Intent i=new Intent(this,MainActivity.class);i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);startActivity(i);});
+        screen.setOnClickListener(v->{hidePanel();Intent i=new Intent(this,MainActivity.class);i.setAction("com.phaw.ai.SHARE_SCREEN_ONCE");i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);startActivity(i);});
         close.setOnClickListener(v->hidePanel());
         panel=root;panelParams=new WindowManager.LayoutParams(dp(285),-2,overlayType(),WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
         panelParams.gravity=Gravity.END|Gravity.CENTER_VERTICAL;panelParams.x=dp(76);panelParams.y=bubbleParams==null?0:bubbleParams.y;
