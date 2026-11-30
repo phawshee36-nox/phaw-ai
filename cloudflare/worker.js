@@ -14,7 +14,7 @@ function stripSearchHtml(value){return String(value||"").replace(/<[^>]*>/g," ")
 async function searchWeb(query){
  let q=String(query||"").trim().slice(0,300);if(!q)return [];
  if(/\b(latest|current|today|now|newest|recent|this year)\b|နောက်ဆုံး|လက်ရှိ|ယခု|ဒီနေ့/i.test(q))q+=" "+new Date().getUTCFullYear();
- const response=await fetch("https://html.duckduckgo.com/html/?q="+encodeURIComponent(q),{headers:{"Accept":"text/html","User-Agent":"Mozilla/5.0 (compatible; PhawAI/1.0; +https://phaw-ai.onrender.com)"},signal:AbortSignal.timeout(12000)});
+ const response=await fetch("https://html.duckduckgo.com/html/?q="+encodeURIComponent(q),{headers:{"Accept":"text/html","User-Agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36","Accept-Language":"en-US,en;q=0.9"},signal:AbortSignal.timeout(12000)});
  if(!response.ok)throw new Error("Web Search service returned HTTP "+response.status);
  const html=(await response.text()).slice(0,1200000),results=[];
  const anchors=[...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
