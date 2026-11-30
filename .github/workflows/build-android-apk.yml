@@ -117,11 +117,11 @@ jobs:
           worker = open("cloudflare/worker.js", encoding="utf-8").read()
           html = open("index.html", encoding="utf-8").read()
           checks = {
-              "DuckDuckGo Lite search provider": "lite.duckduckgo.com/lite/" in worker,
-              "DuckDuckGo result link parser": "uddg" in worker and "result-snippet" in worker,
-              "Search result count capped": "results.length>=8" in worker,
-              "Freshness terms append current year": "new Date().getUTCFullYear()" in worker,
-              "Search answers grounded in results": "answer from the supplied current search results" in worker,
+              "OpenRouter web search server tool": "openrouter:web_search" in worker,
+              "Search citation annotations": "url_citation" in worker and "message?.annotations" in worker,
+              "Search results capped for cost": "max_total_results:5" in worker and "max_uses:1" in worker,
+              "Myanmar local date in search prompt": "timeZone:\"Asia/Yangon\"" in worker,
+              "Search uses a current-source instruction": "Use the live web search tool for this request" in worker,
               "Search is opt-in in UI": 'id="webSearchToggle"' in html and "phaw-web-search-enabled" in html,
               "Search query sent to Worker": "searchQuery:webSearchEnabled&&!imageData?v:''" in html,
               "Sources shown to user": "data.phawSearchResults" in html and "ရင်းမြစ်များ" in html,
