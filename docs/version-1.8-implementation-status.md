@@ -115,3 +115,11 @@
 - Android debug APK build, package/version identity, and v1/v2 signature verification passed. Artifact: Phaw-AI-Android-APK (debug/test only).
 - This CI run did not install the APK on the physical Redmi K80 Ultra, download the 614 MB model, run local inference, test Burmese TTS naturalness, or complete a real Google-account/two-device sync.
 - Production main branch remains Version 1.7; v1.8 remains isolated on upgrade/version-1.8.
+
+
+## Side-by-side preview APK build 132 (2026-11-30)
+- Added a preview product flavor with application ID com.phaw.ai.preview, version name 1.8-preview, and app label Phaw AI Preview. It installs alongside the existing com.phaw.ai app and does not require uninstalling the existing app.
+- Kept the production-ID debug flavor at com.phaw.ai, version 1.8, for future release signing; do not install it over an existing signed app unless the original signing key is available.
+- GitHub Actions run 132 passed all validation, Worker smoke tests, both APK builds, package/version checks, app-label check, and v1/v2 signature verification.
+- The side-by-side preview APK artifact contains both production-ID debug and preview-ID debug packages. The preview package is the safe one to use for target-device testing.
+- The preview APK is still a debug/test build, not a release-signed Play Store package.
