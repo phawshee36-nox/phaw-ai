@@ -272,7 +272,7 @@ let lastSpokenText='';
 function setVoiceStatus(s){const e=document.getElementById('voiceStatus');if(e)e.textContent=s}
 function updateWakeWordButton(){const b=document.getElementById('heyPhawToggle');if(b)b.textContent='Hey Phaw: '+(wakeWordEnabled?'ဖွင့်':'ပိတ်')}
 window.PhawNativeWakeState=function(enabled,message){wakeWordEnabled=!!enabled;updateWakeWordButton();if(message)setVoiceStatus(message)};
-window.PhawWakeWordDetected=function(){go('chat');setVoiceStatus('Phaw နားထောင်နေပါတယ်။ ပြောချင်တာကို ဆက်ပြောပါ။')};
+window.PhawWakeWordDetected=function(){go('chat');document.getElementById('recordingPanel').classList.add('active');document.getElementById('recordingTime').textContent='LIVE';const mic=document.getElementById('micBtn');mic.classList.add('recording');mic.innerHTML='<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';setVoiceStatus('Hey Phaw ကြားပါပြီ။ ပြောချင်တာကို ဆက်ပြောပါ။')};
 document.getElementById('heyPhawToggle').onclick=()=>{if(!window.PhawNative||typeof window.PhawNative.setWakeWordEnabled!=='function'){setVoiceStatus('Hey Phaw နားထောင်စနစ်ကို Android APK မှာသာ အသုံးပြုနိုင်ပါတယ်။');return}window.PhawNative.setWakeWordEnabled(!wakeWordEnabled)};
 document.getElementById('imageBtn').onclick=()=>document.getElementById('imageInput').click();
 document.getElementById('imageInput').onchange=async e=>{
