@@ -90,7 +90,7 @@ public class FloatingAssistantService extends Service {
     private void hidePanel(){if(panel!=null){try{wm.removeView(panel);}catch(Exception ignored){}panel=null;answerView=null;voiceButton=null;speakerButton=null;}}
     private void updateAnswer(String text){new Handler(Looper.getMainLooper()).post(()->{if(answerView!=null)answerView.setText(text);});}
     private void startListening(){
-        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){updateAnswer("မိုက်ခရိုဖုန်းခွင့်ပြုချက်ကို Phaw AI App ထဲမှာ အရင်ဖွင့်ပေးပါ။");return;}
+        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){updateAnswer("မိုက်ခရိုဖုန်းခွင့်ပြုချက် တောင်းနေပါတယ်...");Intent permission=new Intent(this,MainActivity.class);permission.setAction("com.phaw.ai.REQUEST_MIC_PERMISSION");permission.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);startActivity(permission);return;}
         if(!SpeechRecognizer.isRecognitionAvailable(this)){updateAnswer("ဖုန်းမှာ Google Speech Services မရှိသေးပါ။");return;}
         try{
             if(recognizer!=null){recognizer.destroy();recognizer=null;}
