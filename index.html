@@ -389,6 +389,7 @@ async function proactiveConversationCheck(){
   const data=await workerPost({messages:recent,context:'သင်သည် Phaw ဖြစ်သည်။ အသုံးပြုသူက ကိုယ်တိုင်စကားစခွင့် ဖွင့်ထားသည်။ အကျိုးရှိသည့်အခါမှသာ တိုတောင်းစွာ စကားစပါ။'});
   const raw=data.choices?.[0]?.message?.content,output=Array.isArray(raw)?raw.map(x=>x.text||'').join(''):String(raw||''),match=output.match(/\{[\s\S]*\}/);
   if(!match)return;const decision=JSON.parse(match[0]);
+  if(!proactiveEnabled||!voiceReplyEnabled)return;
   if(decision.speak===true&&typeof decision.message==='string'&&decision.message.trim().length>=4&&decision.message.length<=500){
    const message=decision.message.trim();lastProactiveAt=Date.now();localStorage.setItem('phaw-proactive-last',String(lastProactiveAt));state.messages.push({role:'bot',text:message,proactive:true});save();speakAnswer(message,true);
   }
@@ -398,7 +399,16 @@ async function proactiveConversationCheck(){
 setInterval(proactiveConversationCheck,60000);
 document.getElementById('voiceToggle').onclick=()=>{
  voiceReplyEnabled=!voiceReplyEnabled;
- document.getElementById('voiceToggle').textContent='🔊 အသံပြန်ဖတ်: '+(voiceReplyEnabled?'ဖွင့်':'ပိတ်');
+ document.getElementById('voiceToggle').textContent='🔊 အသံပြန်ဖတ်: '+(voiceReplyEnabled?'ဖွင့်':'ပိတ်'); if(voiceReplyEnabled){
+  const lastIntro=Number(localStorage.getItem('phaw-voice-intro-last')||0);
+  if(Date.now()-lastIntro>24*60*60*1000){
+   const greetings=['မင်္ဂလာပါ။ ကျွန်မ Phaw ပါ။ အခု အသံနဲ့ စကားပြောလို့ရပါပြီ။ ဒီနေ့ ဘာကူညီပေးရမလဲ။','မင်္ဂလာပါ။ Phaw ပါ။ အရင်ပြောခဲ့တာတွေကို ဆက်စပ်စဉ်းစားပြီး လိုအပ်တာတွေ ကူညီပေးဖို့ အသင့်ရှိပါတယ်။','ဟယ်လို၊ ကျွန်မ Phaw ပါ။ စကားပြောချင်တာရှိရင် ပြောနိုင်ပါတယ်။ လိုအပ်ရင် အကြံပြုချက်လည်း ပေးပါမယ်။'];
+   const greeting=greetings[Math.floor(Date.now()/86400000)%greetings.length];
+   localStorage.setItem('phaw-voice-intro-last',String(Date.now()));
+   state.messages.push({role:'bot',text:greeting});save();speakAnswer(greeting,true);
+  }
+ }
+
  if(!voiceReplyEnabled){if(window.PhawNative)window.PhawNative.stopSpeaking();if('speechSynthesis' in window)window.speechSynthesis.cancel()}
  setVoiceStatus(voiceReplyEnabled?'Phaw ရဲ့အဖြေကို အသံနဲ့ဖတ်ပေးမယ်။':'အသံပြန်ဖတ်ခြင်း ပိတ်ထားသည်။');
 };
