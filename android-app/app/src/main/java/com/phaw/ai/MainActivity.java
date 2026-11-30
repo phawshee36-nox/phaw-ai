@@ -112,6 +112,7 @@ public class MainActivity extends Activity {
                             if(webView!=null)webView.evaluateJavascript("window.PhawWakeWordDetected&&window.PhawWakeWordDetected()",null);
                             handler.postDelayed(()->{if(wakeWordEnabled&&activityResumed)startSpeechRecognition(false);},350);
                         }else{
+                            if(webView!=null)webView.evaluateJavascript("window.PhawWakeWordDetected&&window.PhawWakeWordDetected()",null);
                             sendSpeechResult(command);
                             if(wakeWordEnabled&&activityResumed)handler.postDelayed(()->startWakeWordListening(),1400);
                         }
