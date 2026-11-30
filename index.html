@@ -69,6 +69,11 @@
       <h2>Phaw က အသင့်ရှိနေပါတယ်။</h2>
       <p style="margin:0">မင်းရဲ့ ရည်မှန်းချက်တွေ၊ သင်ယူမှုနဲ့ နေ့စဉ်လုပ်ငန်းတွေကို စနစ်တကျ စီမံနိုင်ဖို့ ဒီနေရာကနေ စတင်နိုင်ပါတယ်။</p>
     </div>
+    <div class="card" id="googleLoginCard">
+      <div class="section-title">Google / Gmail အကောင့်ဝင်ရန်</div>
+      <p class="muted" style="margin:0 0 12px">Phaw AI အကောင့်ကို Google ဖြင့် ဝင်ရောက်ပါ။</p>
+      <div class="google-login"><div id="googleAccountInfo" class="google-account"><span class="google-avatar">G</span><div><b id="googleAccountName">အကောင့်မဝင်ရသေးပါ</b><div class="muted" id="googleAccountEmail">Google / Gmail ဖြင့် ဝင်ရောက်ပါ။</div></div></div><div id="googleButtonWrap"><div id="g_id_onload" data-client_id="34450054365-i8k8as7it5p62it1t3tm8m7suieda1j6.apps.googleusercontent.com" data-callback="handleGoogleCredential" data-auto_prompt="false" data-context="signin"></div><div class="g_id_signin" data-type="standard" data-shape="pill" data-theme="filled_black" data-text="signin_with" data-size="large" data-logo_alignment="left"></div></div><button class="btn secondary" id="googleSignOut" type="button" style="display:none">Google အကောင့်မှ ထွက်မယ်</button><div class="google-status" id="googleLoginStatus" aria-live="polite">Google Login အတည်ပြုခြင်းကို Cloudflare Worker မှ စစ်ဆေးမည်။</div></div>
+    </div>
     <div class="section-title">အမြန်ဝင်ရောက်ရန်</div>
     <div class="quick">
       <button data-go="chat"><b>✦ AI စကားပြော</b><span>အကြံဉာဏ်နှင့် မှတ်စု</span></button>
@@ -130,8 +135,6 @@
   <section class="view" id="settings">
     <div class="card">
       <div class="section-title">Settings & Privacy</div>
-      <div class="section-title" style="margin-top:18px">Google Account Login</div>
-      <div class="google-login"><div id="googleAccountInfo" class="google-account"><span class="google-avatar">G</span><div><b id="googleAccountName">အကောင့်မဝင်ရသေးပါ</b><div class="muted" id="googleAccountEmail">Google / Gmail ဖြင့် ဝင်ရောက်ပါ။</div></div></div><div id="googleButtonWrap"><div id="g_id_onload" data-client_id="34450054365-i8k8as7it5p62it1t3tm8m7suieda1j6.apps.googleusercontent.com" data-callback="handleGoogleCredential" data-auto_prompt="false" data-context="signin"></div><div class="g_id_signin" data-type="standard" data-shape="pill" data-theme="filled_black" data-text="signin_with" data-size="large" data-logo_alignment="left"></div></div><button class="btn secondary" id="googleSignOut" type="button" style="display:none">Google အကောင့်မှ ထွက်မယ်</button><div class="google-status" id="googleLoginStatus" aria-live="polite">Google Login အတည်ပြုခြင်းကို Cloudflare Worker မှ စစ်ဆေးမည်။</div></div>
       <div class="setting"><div><b>Offline mode</b><small>သိမ်းထားသော မှတ်စုနှင့် လုပ်ငန်းများကို အင်တာနက်မရှိဘဲ သုံးနိုင်သည်။</small></div><span class="tag">Local</span></div>
       <div class="setting"><div><b>Approval System</b><small>အရေးကြီးလုပ်ဆောင်ချက်များကို အတည်ပြုပြီးမှ ဆောင်ရွက်ရန်။</small></div><span class="tag">ON</span></div>
       <div class="setting"><div><b>AI API</b><small>Server-side API မှတစ်ဆင့် ချိတ်ဆက်ထားသည်။ API Key ကို ဖုန်းထဲ မသိမ်းပါ။</small></div><span class="tag">ON</span></div>
