@@ -122,6 +122,8 @@ jobs:
               "Visible chat only": "document.visibilityState!=='visible'" in html and "classList.contains('active')" in html,
               "No proactive capture/mic always-on": "getUserMedia" not in html[html.find("async function proactiveConversationCheck"):html.find("setInterval(proactiveConversationCheck")],
               "Proactive output saved and spoken": "state.messages.push({role:'bot',text:message,proactive:true})" in html and "speakAnswer(message,true)" in html,
+              "Voice-mode introduction": "phaw-voice-intro-last" in html and "24*60*60*1000" in html,
+              "Turning voice/proactive off prevents delayed speech": "if(!proactiveEnabled||!voiceReplyEnabled)return;" in html,
           }
           for name, ok in checks.items():
               print(("PASS" if ok else "FAIL") + ": " + name)
