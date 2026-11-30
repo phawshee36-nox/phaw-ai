@@ -101,6 +101,8 @@ jobs:
               "Android MediaProjection consent": "createScreenCaptureIntent()" in activity,
               "Screen result returns to chat": "PhawScreenCaptureResult" in activity and "PhawScreenCaptureResult" in html,
               "Vision model receives screenshot": "image_url" in screen and "API" in screen,
+              "v1.8 APK opens isolated preview": 'webView.loadUrl("https://phaw-ai-v18-preview.onrender.com/")' in activity,
+              "Preview host remains inside WebView": "phaw-ai-v18-preview.onrender.com" in activity,
           }
           for name, ok in checks.items():
               print(("PASS" if ok else "FAIL") + ": " + name)
