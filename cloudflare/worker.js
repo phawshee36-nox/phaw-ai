@@ -13,7 +13,7 @@ async function hashGoogleSub(sub) { const d=await crypto.subtle.digest("SHA-256"
 function stripSearchHtml(value){return String(value||"").replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/&#39;|&apos;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/\s+/g," ").trim();}
 async function searchWeb(query){
  let q=String(query||"").trim().slice(0,300);if(!q)return [];
- if(/\\b(latest|current|today|now|newest|recent|this year)\\b|နောက်ဆုံး|လက်ရှိ|ယခု|ဒီနေ့/i.test(q))q+=" "+new Date().getUTCFullYear();
+ if(/\b(latest|current|today|now|newest|recent|this year)\b|နောက်ဆုံး|လက်ရှိ|ယခု|ဒီနေ့/i.test(q))q+=" "+new Date().getUTCFullYear();
  const response=await fetch("https://html.duckduckgo.com/html/?q="+encodeURIComponent(q),{headers:{"Accept":"text/html","User-Agent":"Mozilla/5.0 (compatible; PhawAI/1.0; +https://phaw-ai.onrender.com)"},signal:AbortSignal.timeout(12000)});
  if(!response.ok)throw new Error("Web Search service returned HTTP "+response.status);
  const html=(await response.text()).slice(0,1200000),results=[];
