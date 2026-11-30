@@ -212,7 +212,7 @@ function updateOfflineModeToggle(){const b=document.getElementById('offlineModeT
 document.getElementById('offlineModeToggle').onclick=()=>{offlineModeEnabled=!offlineModeEnabled;localStorage.setItem('phaw-offline-mode-enabled',String(offlineModeEnabled));updateOfflineModeToggle();};
 document.getElementById('offlineModelBtn').onclick=()=>{if(!window.PhawNative||typeof window.PhawNative.downloadOfflineModel!=='function'){document.getElementById('offlineAiStatus').textContent='Offline AI မော်ဒယ်ဒေါင်းလုဒ်ကို Android APK မှာသာ အသုံးပြုနိုင်ပါတယ်။';return}window.PhawNative.downloadOfflineModel()};
 window.PhawOfflineStatus=function(message){const el=document.getElementById('offlineAiStatus');if(el)el.textContent=message};
-window.PhawOfflineAnswer=function(message){state.messages.push({role:'bot',text:String(message||'')});const btn=document.getElementById('sendBtn');btn.disabled=false;btn.innerHTML='<svg viewBox="0 0 24 24"><path d="m4 4 17 8-17 8 3-8-3-8Z"/><path d="M7 12h14"/></svg>';save(false);speakAnswer(String(message||''))};
+window.PhawOfflineAnswer=function(message){state.messages.push({role:'bot',text:String(message||'')});const btn=document.getElementById('sendBtn');btn.disabled=false;btn.innerHTML='<svg viewBox="0 0 24 24"><path d="m4 4 17 8-17 8 3-8-3-8Z"/><path d="M7 12h14"/></svg>';save();speakAnswer(String(message||''))};
 
 function renderGoogleSession(){
  const session=JSON.parse(localStorage.getItem(GOOGLE_SESSION_KEY)||'null');
@@ -644,7 +644,7 @@ document.getElementById('importDataFile').onchange=e=>{
 };
 document.getElementById('clearData').onclick=()=>{if(confirm('မှတ်ဉာဏ်၊ Chat၊ လုပ်ငန်းနှင့် အတည်ပြုချက်မှတ်တမ်းအားလုံးကို ဖျက်မှာ သေချာပါသလား။')){state=structuredClone(initial);save()}};
 function net(){document.getElementById('netStatus').textContent=navigator.onLine?'Online':'Offline'}
-window.addEventListener('online',net);window.addEventListener('offline',net);net();render();updateWakeWordButton();renderGoogleSession();updateWebSearchToggle();updateOfflineModeToggle();if(window.PhawNative&&window.PhawNative.isOfflineModelDownloaded&&window.PhawNative.isOfflineModelDownloaded())window.PhawOfflineStatus('Offline AI မော်ဒယ် ရှိပြီးဖြစ်သည်။ ဖွင့်ရန် အသင့်ဖြစ်နေသည်။');if(googleSessionToken){const session=JSON.parse(localStorage.getItem(GOOGLE_SESSION_KEY)||'null');googleAccountSync(!localStorage.getItem('phaw-google-sync-initialized-'+(session?.sub||'')));}
+window.addEventListener('online',net);window.addEventListener('online',()=>{if(googleSessionToken)googleAccountSync(false);else if(syncKey)syncUpload()});window.addEventListener('offline',net);net();render();updateWakeWordButton();renderGoogleSession();updateWebSearchToggle();updateOfflineModeToggle();if(window.PhawNative&&window.PhawNative.isOfflineModelDownloaded&&window.PhawNative.isOfflineModelDownloaded())window.PhawOfflineStatus('Offline AI မော်ဒယ် ရှိပြီးဖြစ်သည်။ ဖွင့်ရန် အသင့်ဖြစ်နေသည်။');if(googleSessionToken){const session=JSON.parse(localStorage.getItem(GOOGLE_SESSION_KEY)||'null');googleAccountSync(!localStorage.getItem('phaw-google-sync-initialized-'+(session?.sub||'')));}
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
 </body></html>
