@@ -14,13 +14,13 @@ function stripSearchHtml(value){return String(value||"").replace(/<[^>]*>/g," ")
 async function searchWeb(query){
  let q=String(query||"").trim().slice(0,300);if(!q)return [];
  const currentDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Yangon",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
- if(/\\b(latest|current|today|now|newest|recent|this year)\\b|နောက်ဆုံး|လက်ရှိ|ယခု|ဒီနေ့/i.test(q))q+=" "+currentDate;
+ if(/\b(latest|current|today|now|newest|recent|this year)\b|နောက်ဆုံး|လက်ရှိ|ယခု|ဒီနေ့/i.test(q))q+=" "+currentDate;
  const response=await fetch("https://lite.duckduckgo.com/lite/?q="+encodeURIComponent(q),{headers:{"Accept":"text/html","User-Agent":"Mozilla/5.0 (Linux; Android 15; Mobile) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36","Accept-Language":"en-US,en;q=0.9,my;q=0.8"},signal:AbortSignal.timeout(15000)});
  if(!response.ok)throw new Error("DuckDuckGo Search returned HTTP "+response.status);
  const html=(await response.text()).slice(0,1500000),results=[];
- const anchors=[...html.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)];
+ const anchors=[...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
  for(const match of anchors){
-  const attrs=match[1]||"",href=attrs.match(/\\bhref=["']([^"']+)["']/i);
+  const attrs=match[1]||"",href=attrs.match(/\bhref=["']([^"']+)["']/i);
   if(!href)continue;
   let url=href[1].replace(/&amp;/g,"&");
   try{
@@ -31,10 +31,10 @@ async function searchWeb(query){
     url=target;
    }
   }catch{continue}
-  if(!/^https?:\\/\\//i.test(url)||/duckduckgo\\.com/i.test(new URL(url).hostname))continue;
+  if(!/^https?:\/\//i.test(url)||/duckduckgo\.com/i.test(new URL(url).hostname))continue;
   const title=stripSearchHtml(match[2]);if(!title||title.length<3)continue;
   const nearby=html.slice(match.index,match.index+5000);
-  const snippetMatch=nearby.match(/class=["'][^"']*(?:result-snippet|result__snippet)[^"']*["'][^>]*>([\\s\\S]*?)<\\/[^>]+>/i);
+  const snippetMatch=nearby.match(/class=["'][^"']*(?:result-snippet|result__snippet)[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/i);
   const snippet=snippetMatch?stripSearchHtml(snippetMatch[1]):"";
   if(!results.some(x=>x.url===url))results.push({title,url,snippet});
   if(results.length>=8)break;
