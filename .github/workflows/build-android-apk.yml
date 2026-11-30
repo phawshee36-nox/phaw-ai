@@ -55,7 +55,7 @@ jobs:
           status, body = post({"action":"sync:get","syncKey":key})
           assert status == 200 and json.loads(body).get("ok") is True, f"Cloud Sync smoke test failed: {status} {body}"
           rate, count = 16000, 16000
-          pcm = b"\\x00\\x00" * count
+          pcm = bytes(count * 2)
           wav = b"RIFF" + struct.pack("<I",36+len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH",16,1,1,rate,rate*2,2,16) + b"data" + struct.pack("<I",len(pcm)) + pcm
           status, body = post({"action":"speech:transcribe","audio":base64.b64encode(wav).decode()})
           assert status in (200,422), f"Speech smoke test failed: {status} {body}"
@@ -70,7 +70,7 @@ jobs:
           html = open("index.html", encoding="utf-8").read()
           scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
           assert scripts, "No inline application script found"
-          open("/tmp/phaw-ai-inline.js", "w", encoding="utf-8").write("\\n".join(scripts))
+          open("/tmp/phaw-ai-inline.js", "w", encoding="utf-8").write("\n".join(scripts))
           PY
           node --check /tmp/phaw-ai-inline.js
 
