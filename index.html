@@ -103,6 +103,7 @@
       </div>
       <div class="chat-tools">
         
+        <button class="btn secondary" id="webSearchToggle" aria-pressed="false">Web Search: ပိတ်</button>
         <button class="btn secondary" id="heyPhawToggle">Hey Phaw: ပိတ်</button>
         <button class="btn secondary" id="voiceToggle">🔊 အသံပြန်ဖတ်: ပိတ်</button>
         <button class="btn secondary" id="proactiveToggle" aria-pressed="false">Phaw ကိုယ်တိုင်စကားစ: ပိတ်</button>
@@ -200,6 +201,9 @@ let googleSyncTimer=null;
 const WORKER_URL='https://phaw-ai.phawshee903.workers.dev';
 const GOOGLE_CLIENT_ID='34450054365-i8k8as7it5p62it1t3tm8m7suieda1j6.apps.googleusercontent.com';
 const GOOGLE_SESSION_KEY='phaw-google-session-v1';
+let webSearchEnabled=localStorage.getItem('phaw-web-search-enabled')==='true';
+function updateWebSearchToggle(){const b=document.getElementById('webSearchToggle');if(b){b.textContent='Web Search: '+(webSearchEnabled?'ဖွင့်':'ပိတ်');b.setAttribute('aria-pressed',String(webSearchEnabled))}}
+document.getElementById('webSearchToggle').onclick=()=>{webSearchEnabled=!webSearchEnabled;localStorage.setItem('phaw-web-search-enabled',String(webSearchEnabled));updateWebSearchToggle()};
 function renderGoogleSession(){
  const session=JSON.parse(localStorage.getItem(GOOGLE_SESSION_KEY)||'null');
  const name=document.getElementById('googleAccountName'),email=document.getElementById('googleAccountEmail'),avatar=document.querySelector('.google-avatar'),out=document.getElementById('googleSignOut'),wrap=document.getElementById('googleButtonWrap');
@@ -574,11 +578,12 @@ document.getElementById('sendBtn').onclick = async () => {
       const content=x.imageData?[{type:'text',text:x.text||'ဒီပုံကို ကြည့်ပြီး ရှင်းပြပါ။'},{type:'image_url',image_url:{url:x.imageData}}]:x.text;
       return {role:x.role==='bot'?'assistant':'user',content};
     });
-    const response=await fetch('https://phaw-ai.phawshee903.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,context:assistantContext})});
+    const response=await fetch('https://phaw-ai.phawshee903.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,context:assistantContext,searchQuery:webSearchEnabled&&!imageData?v:''})});
     const data=await response.json();if(!response.ok)throw new Error(data.details||data.error||'API Error');
     const answer=data.choices?.[0]?.message?.content;
     if(!answer)throw new Error('AI အဖြေမရရှိပါ');
-    const answerText=Array.isArray(answer)?answer.map(x=>x.text||'').join('\n'):String(answer);
+    let answerText=Array.isArray(answer)?answer.map(x=>x.text||'').join('\n'):String(answer);
+    if(webSearchEnabled&&!imageData&&Array.isArray(data.phawSearchResults)&&data.phawSearchResults.length){answerText+='\n\nရင်းမြစ်များ:\n'+data.phawSearchResults.map((x,i)=>(i+1)+'. '+x.title+' — '+x.url).join('\n')}
     state.messages.push({role:'bot',text:answerText});speakAnswer(answerText);
   }catch(error){state.messages.push({role:'bot',text:'ချိတ်ဆက်မှု အမှားဖြစ်နေပါတယ်။ '+error.message})}
   btn.disabled=false;btn.innerHTML='<svg viewBox="0 0 24 24"><path d="m4 4 17 8-17 8 3-8-3-8Z"/><path d="M7 12h14"/></svg>';save();
@@ -623,7 +628,7 @@ document.getElementById('importDataFile').onchange=e=>{
 };
 document.getElementById('clearData').onclick=()=>{if(confirm('မှတ်ဉာဏ်၊ Chat၊ လုပ်ငန်းနှင့် အတည်ပြုချက်မှတ်တမ်းအားလုံးကို ဖျက်မှာ သေချာပါသလား။')){state=structuredClone(initial);save()}};
 function net(){document.getElementById('netStatus').textContent=navigator.onLine?'Online':'Offline'}
-window.addEventListener('online',net);window.addEventListener('offline',net);net();render();updateWakeWordButton();renderGoogleSession();if(googleSessionToken){const session=JSON.parse(localStorage.getItem(GOOGLE_SESSION_KEY)||'null');googleAccountSync(!localStorage.getItem('phaw-google-sync-initialized-'+(session?.sub||'')));}
+window.addEventListener('online',net);window.addEventListener('offline',net);net();render();updateWakeWordButton();renderGoogleSession();updateWebSearchToggle();if(googleSessionToken){const session=JSON.parse(localStorage.getItem(GOOGLE_SESSION_KEY)||'null');googleAccountSync(!localStorage.getItem('phaw-google-sync-initialized-'+(session?.sub||'')));}
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
 </body></html>
