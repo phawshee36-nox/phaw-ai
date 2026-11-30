@@ -67,6 +67,10 @@ jobs:
           assert status in (200,422), f"Speech smoke test failed: {status} {body}"
           assert "5006" not in body and "Type mismatch" not in body, f"Whisper input schema error: {body}"
           print("Cloud Sync OK; Whisper endpoint accepted WAV input (HTTP", status, ")")
+          status, body = post({"action":"speech:transcribe","audio":base64.b64encode(wav).decode(),"language":"my"})
+          assert status in (200,422), f"Burmese-hinted Whisper request failed: {status} {body}"
+          assert "5006" not in body and "Type mismatch" not in body, f"Burmese Whisper schema error: {body}"
+          print("Whisper large-v3-turbo accepted Burmese language hint.")
           status, body = post({"messages":[{"role":"user","content":"မြန်မာလို အဆင်ပြေပါတယ် ဟုသာ ဖြေပါ။"}]})
           assert status == 200, f"AI chat smoke test failed: {status} {body}"
           chat = json.loads(body)
