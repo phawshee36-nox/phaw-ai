@@ -6,6 +6,7 @@ on:
     paths:
       - 'android-app/**'
       - 'index.html'
+      - 'cloudflare/**'
       - '.github/workflows/build-android-apk.yml'
 
 permissions:
@@ -73,6 +74,9 @@ jobs:
           assert choices and isinstance(choices[0].get("message",{}).get("content"),str) and choices[0]["message"]["content"].strip(), f"AI chat returned no answer: {body}"
           print("Cloud Sync, Whisper speech and OpenRouter chat smoke tests passed.")
           PY
+
+      - name: Validate Cloudflare Worker JavaScript syntax
+        run: node --check cloudflare/worker.js
 
       - name: Validate website JavaScript syntax
         run: |
