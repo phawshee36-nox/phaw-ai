@@ -137,7 +137,7 @@ jobs:
           worker = open("cloudflare/worker.js", encoding="utf-8").read()
           checks = {
               "Base64 audio decoded to bytes": "Uint8Array.from(atob(audio)" in worker,
-              "Whisper receives binary ArrayBuffer": "whisperInput={audio:audioBytes.buffer}" in worker,
+              "Whisper receives Uint8Array binary": "whisperInput={audio:audioBytes}" in worker,
               "Burmese language hint retained": "whisperInput.initial_prompt" in worker and 'whisperInput.language=requestedLanguage' in worker,
               "Whisper large-v3-turbo selected": '@cf/openai/whisper-large-v3-turbo' in worker,
           }
