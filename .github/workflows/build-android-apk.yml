@@ -218,6 +218,9 @@ jobs:
               "Native offline bridge": "downloadOfflineModel" in activity and "sendOfflineMessage" in activity,
               "User-controlled offline mode": 'id="offlineModeToggle"' in html and 'id="offlineModelBtn"' in html,
               "Offline answer callback": "PhawOfflineAnswer" in html and "PhawOfflineStatus" in html,
+              "Offline AI receives local chat memory": "buildContextPrompt" in kotlin and "contextJson" in activity,
+              "Offline AI receives memories and tasks": "memories:state.memories.slice(-8)" in html and "tasks:state.tasks.slice(-8)" in html,
+              "Java and Kotlin JVM targets aligned": "targetCompatibility JavaVersion.VERSION_17" in gradle and "jvmTarget = '17'" in gradle,
           }
           for name, ok in checks.items():
               print(("PASS" if ok else "FAIL") + ": " + name)
