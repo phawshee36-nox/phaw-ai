@@ -96,9 +96,11 @@ jobs:
               "Google ID token verified server-side": "verifyGoogleCredential(body.credential)" in worker,
               "Google subject hashed for account isolation": "hashGoogleSub(token.sub)" in worker,
               "Google account data stored separately": "google_account_data" in worker,
+              "Google sessions are hashed and expiring": "google_sessions" in worker and "expires_at > ?" in worker,
+              "Google cloud data encrypted with AES-GCM": "data_ciphertext" in worker and "AES-GCM" in worker and "SYNC_ENCRYPTION_KEY" in worker,
               "Google account sync client wired": "google-sync:get" in html and "google-sync:put" in html,
-              "Google sync credential kept in session storage": "phaw-google-id-token" in html,
-              "Cross-device stale overwrite guarded": "အခြားစက်မှ ဒေတာအသစ်ရှိနေသည်" in html,
+              "Google sync session persisted securely": "sessionToken:result.sessionToken" in html and "googleSessionToken" in html,
+              "Cross-device stale overwrite guarded": "Cloud ထဲက ဒေတာက ဒီဖုန်းနောက်ဆုံး Sync လုပ်ထားတာထက် အသစ်ဖြစ်နေပါတယ်" in html,
           }
           for name, ok in checks.items():
               print(("PASS" if ok else "FAIL") + ": " + name)
