@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'android-app/**'
+      - 'index.html'
       - '.github/workflows/build-android-apk.yml'
 
 permissions:
@@ -83,6 +84,25 @@ jobs:
           open("/tmp/phaw-ai-inline.js", "w", encoding="utf-8").write("\n".join(scripts))
           PY
           node --check /tmp/phaw-ai-inline.js
+
+      - name: Validate Screen Vision wiring and no image generation
+        run: |
+          python3 - <<'PY'
+          html = open("index.html", encoding="utf-8").read()
+          activity = open("android-app/app/src/main/java/com/phaw/ai/MainActivity.java", encoding="utf-8").read()
+          screen = open("android-app/app/src/main/java/com/phaw/ai/ScreenCaptureService.java", encoding="utf-8").read()
+          checks = {
+              "Vision panel": 'id="screenVisionBtn"' in html and "Phaw Vision" in html,
+              "Web-to-native capture bridge": "PhawNative.requestScreenCapture()" in html and "requestScreenCapture()" in activity,
+              "Android MediaProjection consent": "createScreenCaptureIntent()" in activity,
+              "Screen result returns to chat": "PhawScreenCaptureResult" in activity and "PhawScreenCaptureResult" in html,
+              "Vision model receives screenshot": "image_url" in screen and "API" in screen,
+          }
+          for name, ok in checks.items():
+              print(("PASS" if ok else "FAIL") + ": " + name)
+          assert all(checks.values()), "Screen Vision wiring validation failed"
+          assert "image generation" not in html.lower(), "Image generation must remain excluded"
+          PY
 
       - name: Validate Android manifest permissions and app identity
         run: |
