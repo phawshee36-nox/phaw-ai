@@ -213,7 +213,7 @@ let webSearchEnabled=localStorage.getItem('phaw-web-search-enabled')==='true';
 function updateWebSearchToggle(){const b=document.getElementById('webSearchToggle');if(b){b.textContent='Web Search: '+(webSearchEnabled?'ဖွင့်':'ပိတ်');b.setAttribute('aria-pressed',String(webSearchEnabled))}}
 document.getElementById('webSearchToggle').onclick=()=>{webSearchEnabled=!webSearchEnabled;localStorage.setItem('phaw-web-search-enabled',String(webSearchEnabled));updateWebSearchToggle()};
 const voiceLanguageSelect=document.getElementById('voiceLanguageSelect');
-if(voiceLanguageSelect){voiceLanguageSelect.value=localStorage.getItem('phaw-voice-language')||'auto';voiceLanguageSelect.onchange=()=>localStorage.setItem('phaw-voice-language',voiceLanguageSelect.value)}
+if(voiceLanguageSelect){voiceLanguageSelect.value=localStorage.getItem('phaw-voice-language')||'my';voiceLanguageSelect.onchange=()=>localStorage.setItem('phaw-voice-language',voiceLanguageSelect.value)}
 let offlineModeEnabled=localStorage.getItem('phaw-offline-mode-enabled')==='true';
 function updateOfflineModeToggle(){const b=document.getElementById('offlineModeToggle');if(b){b.textContent='Offline AI: '+(offlineModeEnabled?'ဖွင့်':'ပိတ်');b.setAttribute('aria-pressed',String(offlineModeEnabled))}}
 document.getElementById('offlineModeToggle').onclick=()=>{offlineModeEnabled=!offlineModeEnabled;localStorage.setItem('phaw-offline-mode-enabled',String(offlineModeEnabled));updateOfflineModeToggle();};
@@ -527,7 +527,7 @@ async function startCloudVoice(){
     const blob=new Blob(cloudChunks,{type:cloudRecorder?.mimeType||'audio/webm'});cloudRecorder=null;cloudChunks=[];
     if(blob.size<1000)throw new Error('အသံဖမ်းချိန်တိုနေပါတယ်။ ထပ်ပြောပါ။');
     if(blob.size>5*1024*1024)throw new Error('အသံဖိုင် ၅ MB ထက်ကြီးနေပါတယ်။ ပိုတိုအောင် ပြောပါ။');
-    setVoiceStatus('အသံကို Cloud AI ဖြင့် မြန်မာစာသားပြောင်းနေသည်...');
+    setVoiceStatus(voiceLanguage==='my'?'မြန်မာအသံကို Cloud AI ဖြင့် စာသားပြောင်းနေသည်...':voiceLanguage==='en'?'English အသံကို Cloud AI ဖြင့် စာသားပြောင်းနေသည်...':'အသံကို Cloud AI ဖြင့် စာသားပြောင်းနေသည်...');
     setVoiceStatus('အသံဖိုင်ကို ကြည်လင်သော WAV ပုံစံသို့ ပြောင်းနေသည်...');
     const audio=await convertVoiceToWavBase64(blob);
     if(!audio)throw new Error('WAV အသံဖိုင် ပြောင်းမရပါ။');
