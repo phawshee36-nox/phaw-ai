@@ -272,18 +272,23 @@ jobs:
 
       - name: Build debug APK
         working-directory: android-app
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon assembleProductionDebug assemblePreviewDebug
 
       - name: Verify APK package and signature
         run: |
-          APK="android-app/app/build/outputs/apk/debug/app-debug.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "package: name='com.phaw.ai'.*versionCode='9'.*versionName='1.8'"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          PROD_APK="android-app/app/build/outputs/apk/production/debug/app-production-debug.apk"
+          PREVIEW_APK="android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$PROD_APK" | grep -E "package: name='com.phaw.ai'.*versionCode='9'.*versionName='1.8'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$PREVIEW_APK" | grep -E "package: name='com.phaw.ai.preview'.*versionCode='9'.*versionName='1.8-preview'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$PROD_APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$PREVIEW_APK"
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
           name: Phaw-AI-Android-APK
-          path: android-app/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            android-app/app/build/outputs/apk/production/debug/app-production-debug.apk
+            android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk
           if-no-files-found: error
           retention-days: 30
