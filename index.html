@@ -303,7 +303,7 @@ async function startCloudVoice(){
   cloudRecorder.ondataavailable=e=>{if(e.data&&e.data.size)cloudChunks.push(e.data)};
   cloudRecorder.onstop=async()=>{
    clearTimeout(cloudRecordTimer);clearInterval(recordingClock);document.getElementById('recordingPanel').classList.remove('active');document.getElementById('micBtn').innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6"/></svg>';document.getElementById('micBtn').classList.remove('recording');cloudStream?.getTracks().forEach(track=>track.stop());cloudStream=null;
-   const button=document.getElementById('micBtn');button.textContent='🎙️';button.disabled=true;
+   const button=document.getElementById('micBtn');button.innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6"/></svg>';button.disabled=true;
    try{
     const blob=new Blob(cloudChunks,{type:cloudRecorder?.mimeType||'audio/webm'});cloudRecorder=null;cloudChunks=[];
     if(blob.size<1000)throw new Error('အသံဖမ်းချိန်တိုနေပါတယ်။ ထပ်ပြောပါ။');
@@ -326,7 +326,7 @@ document.getElementById('micBtn').onclick=()=>{
  if(cloudRecorder&&cloudRecorder.state==='recording'){cloudRecorder.stop();return}
  startCloudVoice();
 };
-document.getElementById('cancelRecording').onclick=()=>{if(cloudRecorder&&cloudRecorder.state==='recording'){cloudChunks=[];cloudRecorder.onstop=()=>{clearTimeout(cloudRecordTimer);clearInterval(recordingClock);cloudStream?.getTracks().forEach(t=>t.stop());cloudStream=null;cloudRecorder=null;document.getElementById('recordingPanel').classList.remove('active');const b=document.getElementById('micBtn');b.classList.remove('recording');b.innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6"/></svg>';setVoiceStatus('အသံဖမ်းခြင်းကို ပယ်ဖျက်လိုက်ပါပြီ။');cloudRecorder.stop();}};
+document.getElementById('cancelRecording').onclick=()=>{if(cloudRecorder&&cloudRecorder.state==='recording'){const recorder=cloudRecorder;cloudChunks=[];recorder.onstop=()=>{clearTimeout(cloudRecordTimer);clearInterval(recordingClock);cloudStream?.getTracks().forEach(t=>t.stop());cloudStream=null;cloudRecorder=null;document.getElementById('recordingPanel').classList.remove('active');const b=document.getElementById('micBtn');b.classList.remove('recording');b.innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6"/></svg>';setVoiceStatus('အသံဖမ်းခြင်းကို ပယ်ဖျက်လိုက်ပါပြီ။');};recorder.stop();}};
 function stopPhawSpeech(){
  if(window.PhawNative?.stopSpeaking)window.PhawNative.stopSpeaking();
  if('speechSynthesis' in window)window.speechSynthesis.cancel();
@@ -361,7 +361,7 @@ document.getElementById('sendBtn').onclick = async () => {
   state.messages.forEach(message=>{if(message.imageData)delete message.imageData;});
   state.messages.push({role:'user',text:v||'ဒီပုံကို ကြည့်ပြီး ရှင်းပြပါ။',...(imageData?{imageData}: {})});
   pendingImageData='';document.getElementById('imagePreview').style.display='none';document.getElementById('imagePreviewImg').src='';
-  el.value='';btn.disabled=true;btn.textContent='စောင့်ပါ...';save();
+  el.value='';btn.disabled=true;btn.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="30 20"/></svg>';save();
   try{
     const messages=state.messages.filter(x=>x.role==='user'||x.role==='bot').slice(-20).map(x=>{
       const content=x.imageData?[{type:'text',text:x.text||'ဒီပုံကို ကြည့်ပြီး ရှင်းပြပါ။'},{type:'image_url',image_url:{url:x.imageData}}]:x.text;
@@ -374,7 +374,7 @@ document.getElementById('sendBtn').onclick = async () => {
     const answerText=Array.isArray(answer)?answer.map(x=>x.text||'').join('\n'):String(answer);
     state.messages.push({role:'bot',text:answerText});speakAnswer(answerText);
   }catch(error){state.messages.push({role:'bot',text:'ချိတ်ဆက်မှု အမှားဖြစ်နေပါတယ်။ '+error.message})}
-  btn.disabled=false;btn.textContent='ပို့';save();
+  btn.disabled=false;btn.innerHTML='<svg viewBox="0 0 24 24"><path d="m4 4 17 8-17 8 3-8-3-8Z"/><path d="M7 12h14"/></svg>';save();
 };
 document.getElementById('chatInput').addEventListener(
   'keydown',
