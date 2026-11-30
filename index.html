@@ -85,7 +85,7 @@
     <div class="card" style="margin-top:13px">
       <div class="section-title">ဒီဗားရှင်းမှာ ပါဝင်တာ</div>
       <p class="muted">Local chat မှတ်တမ်း၊ ကိုယ်ပိုင်မှတ်ဉာဏ်၊ လုပ်ငန်းစာရင်း၊ အတည်ပြုချက်တောင်းခံမှုနှင့် Offline အခြေခံအသုံးပြုမှု။</p>
-      <div class="notice">AI Chat ကို Cloudflare Worker မှတစ်ဆင့် ချိတ်ဆက်ထားသည်။ Cloud Sync ကို Settings မှာ Sync Code ဖြင့် ဖွင့်နိုင်သည်။</div>
+      <div class="notice">AI Chat ကို Cloudflare Worker မှတစ်ဆင့် ချိတ်ဆက်ထားသည်။ Google Login ဖြင့် အကောင့်တစ်ခုချင်း Cloud Sync ချိတ်ဆက်နိုင်သည်။ Legacy Sync Code ကိုလည်း ဆက်သုံးနိုင်သည်။</div>
     </div>
   </section>
 
@@ -196,6 +196,7 @@ let syncBusy=false;
 let syncKey=localStorage.getItem('phaw-ai-sync-key')||'';
 let googleCredential=sessionStorage.getItem('phaw-google-id-token')||'';
 let googleSyncBusy=false;
+let googleSyncTimer=null;
 const WORKER_URL='https://phaw-ai.phawshee903.workers.dev';
 const GOOGLE_CLIENT_ID='34450054365-i8k8as7it5p62it1t3tm8m7suieda1j6.apps.googleusercontent.com';
 const GOOGLE_SESSION_KEY='phaw-google-session-v1';
@@ -224,7 +225,7 @@ document.getElementById('googleSignOut').onclick=()=>{
 };
 
 function setSyncStatus(message){const el=document.getElementById('cloudSyncStatus');if(el)el.textContent=message}
-function save(sync=true){localStorage.setItem(KEY,JSON.stringify(state));render();if(sync&&syncKey){clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncUpload(),1200)}if(sync&&googleCredential){clearTimeout(syncTimer);syncTimer=setTimeout(()=>{syncUpload();googleAccountSync(false)},1500)}}
+function save(sync=true){localStorage.setItem(KEY,JSON.stringify(state));render();if(sync&&syncKey){clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncUpload(),1200)}if(sync&&googleCredential){clearTimeout(googleSyncTimer);googleSyncTimer=setTimeout(()=>googleAccountSync(false),1500)}}
 function hexBytes(hex){if(!/^[a-f0-9]{64}$/i.test(hex))throw new Error('Sync Code သည် Hexadecimal 64 လုံး ဖြစ်ရပါမယ်');return new Uint8Array(hex.match(/.{2}/g).map(x=>parseInt(x,16)))}
 function toB64(bytes){let s='';bytes.forEach(b=>s+=String.fromCharCode(b));return btoa(s)}
 function fromB64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
@@ -247,11 +248,10 @@ async function googleAccountSync(firstLogin=false){
  if(!session?.sub||!googleCredential||googleSyncBusy||!navigator.onLine)return;
  googleSyncBusy=true;
  try{
-  let key=localStorage.getItem('phaw-google-sync-key-'+session.sub);
-  if(!key){const bytes=crypto.getRandomValues(new Uint8Array(32));key=[...bytes].map(b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('phaw-google-sync-key-'+session.sub,key)}
   const remote=await workerPost({action:'google-sync:get',credential:googleCredential});
   if(remote.data){
-   const restored=await decryptSyncState(remote.data,key);
+   const restored=remote.data;
+   if(!restored||!Array.isArray(restored.messages)||!Array.isArray(restored.memories)||!Array.isArray(restored.tasks)||!Array.isArray(restored.approvals))throw new Error('Google Cloud ဒေတာပုံစံ မမှန်ပါ။');
    const localCount=state.messages.length+state.memories.length+state.tasks.length;
    const remoteCount=restored.messages.length+restored.memories.length+restored.tasks.length;
    if(firstLogin&&remoteCount>0){
@@ -260,20 +260,17 @@ async function googleAccountSync(firstLogin=false){
     }else{
      if(!await confirmSyncAction('ဒီဖုန်းထဲက ဒေတာကို Google အကောင့် Cloud Sync ထဲသို့ တင်သိမ်းမလား။'))return;
      const snapshot=JSON.parse(JSON.stringify(state));snapshot.messages.forEach(m=>delete m.imageData);
-     const encrypted=await encryptSyncState(snapshot,key);
-     await workerPost({action:'google-sync:put',credential:googleCredential,data:encrypted});
+     await workerPost({action:'google-sync:put',credential:googleCredential,data:snapshot});
     }
    }else if(remote.updatedAt>Number(localStorage.getItem('phaw-google-sync-updated-'+session.sub)||0)&&!firstLogin){
     // Keep local data authoritative during background sync; never silently overwrite it.
     const snapshot=JSON.parse(JSON.stringify(state));snapshot.messages.forEach(m=>delete m.imageData);
-    const encrypted=await encryptSyncState(snapshot,key);
-    const saved=await workerPost({action:'google-sync:put',credential:googleCredential,data:encrypted});
+    const saved=await workerPost({action:'google-sync:put',credential:googleCredential,data:snapshot});
     localStorage.setItem('phaw-google-sync-updated-'+session.sub,String(saved.updatedAt||Date.now()));
    }
   }else{
    const snapshot=JSON.parse(JSON.stringify(state));snapshot.messages.forEach(m=>delete m.imageData);
-   const encrypted=await encryptSyncState(snapshot,key);
-   const saved=await workerPost({action:'google-sync:put',credential:googleCredential,data:encrypted});
+   const saved=await workerPost({action:'google-sync:put',credential:googleCredential,data:snapshot});
    localStorage.setItem('phaw-google-sync-updated-'+session.sub,String(saved.updatedAt||Date.now()));
   }
   const status=document.getElementById('googleLoginStatus');if(status)status.textContent='Google Login နှင့် စာဝှက်ထားသော Cloud Sync ချိတ်ဆက်ပြီးပါပြီ။';
