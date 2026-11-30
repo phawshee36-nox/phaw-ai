@@ -198,9 +198,9 @@ jobs:
           missing = required - perms
           assert not missing, f"Missing required permissions: {sorted(missing)}"
           app = root.find("application")
-          assert app is not None and app.attrib.get("{http://schemas.android.com/apk/res/android}label") == "${appLabel}"
+          assert app is not None and app.attrib.get("{http://schemas.android.com/apk/res/android}label") == "@string/app_name"
           gradle = open("android-app/app/build.gradle", encoding="utf-8").read()
-          assert "manifestPlaceholders = [appLabel: 'Phaw AI']" in gradle and 'appLabel: "Phaw AI Preview"' in gradle
+          assert "resValue 'string', 'app_name', 'Phaw AI'" in gradle and 'resValue "string", "app_name", "Phaw AI Preview"' in gradle
           activities = root.findall("application/activity")
           assert any(a.attrib.get("{http://schemas.android.com/apk/res/android}name") == ".MainActivity" for a in activities)
           print("Android manifest identity and core permissions validated.")
