@@ -61,7 +61,7 @@ export default { async fetch(request, env) {
     const plaintext=await crypto.subtle.decrypt({name:"AES-GCM",iv},encryptionKey,ciphertext);
     return reply({ok:true,data:JSON.parse(new TextDecoder().decode(plaintext)),schemaVersion:row.schema_version,updatedAt:row.updated_at});
    }
-   if(!body.data||typeof body.data!=="object"||Array.isArray(body.data))return reply({error:"Invalid sync data"},400);
+   if(!body.data||typeof body.data!=="object"||Array.isArray(body.data)||!Array.isArray(body.data.messages)||!Array.isArray(body.data.memories)||!Array.isArray(body.data.tasks)||!Array.isArray(body.data.approvals))return reply({error:"Invalid sync data",details:"Cloud Sync data schema is invalid."},400);
    const serialized=JSON.stringify(body.data);
    if(serialized.length>200000)return reply({error:"Sync data is too large"},413);
    const iv=crypto.getRandomValues(new Uint8Array(12));
