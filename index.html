@@ -159,9 +159,11 @@
       <div class="section-title">ဒေတာအရန်သိမ်းခြင်း</div>
       <div class="row">
         <button class="btn secondary" id="exportData">Export JSON</button>
+        <button class="btn secondary" id="importDataBtn">Import JSON</button>
         <button class="btn danger" id="clearData">ဒေတာအားလုံး ဖျက်မယ်</button>
       </div>
-      <p class="muted">Export ဖိုင်ကို လုံခြုံတဲ့နေရာမှာ သိမ်းပါ။ ဖျက်ခြင်းကို ပြန်မရနိုင်ပါ။</p>
+      <input id="importDataFile" type="file" accept="application/json,.json" hidden>
+      <p class="muted">APK အသစ်တင်မီ Export JSON လုပ်ပြီး ဖိုင်ကို လုံခြုံစွာ သိမ်းပါ။ ပြန်တင်ပြီးနောက် Import JSON ဖြင့် Chat၊ Memory၊ Tasks နှင့် Approval မှတ်တမ်းများကို ပြန်ယူနိုင်သည်။ Sync Code ကို သီးခြားမှတ်ထားပါ။</p>
     </div>
   </section>
 </div>
@@ -344,6 +346,23 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{if(e.target.dataset.task!==undefined){state.tasks[+e.target.dataset.task].done=e.target.checked;save()}});
 document.getElementById('exportData').onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='phaw-ai-backup.json';a.click();URL.revokeObjectURL(a.href)};
+document.getElementById('importDataBtn').onclick=()=>document.getElementById('importDataFile').click();
+document.getElementById('importDataFile').onchange=e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const parsed=JSON.parse(String(reader.result||'{}'));
+   const data=parsed.state&&typeof parsed.state==='object'?parsed.state:parsed;
+   if(!data||!Array.isArray(data.messages)||!Array.isArray(data.memories)||!Array.isArray(data.tasks)||!Array.isArray(data.approvals))throw new Error('Backup ဖိုင်ပုံစံ မမှန်ပါ။');
+   if(!confirm('Backup ထဲက Chat၊ Memory၊ Tasks နဲ့ Approval မှတ်တမ်းတွေကို ဒီဖုန်းထဲ ပြန်ထည့်မလား။ လက်ရှိဒေတာကို အစားထိုးမယ်။'))return;
+   state={...initial,...data};save();alert('Backup ဒေတာ ပြန်ယူပြီးပါပြီ။');
+  }catch(err){alert('Backup ပြန်ယူမရပါ · '+err.message)}
+  finally{e.target.value=''}
+ };
+ reader.onerror=()=>{alert('ဖိုင်ဖတ်မရပါ။');e.target.value=''};
+ reader.readAsText(file);
+};
 document.getElementById('clearData').onclick=()=>{if(confirm('မှတ်ဉာဏ်၊ Chat၊ လုပ်ငန်းနှင့် အတည်ပြုချက်မှတ်တမ်းအားလုံးကို ဖျက်မှာ သေချာပါသလား။')){state=structuredClone(initial);save()}};
 function net(){document.getElementById('netStatus').textContent=navigator.onLine?'Online':'Offline'}
 window.addEventListener('online',net);window.addEventListener('offline',net);net();render();
