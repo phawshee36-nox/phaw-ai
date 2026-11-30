@@ -21,6 +21,7 @@ android {
         targetSdk 35
         versionCode 9
         versionName '1.8'
+        manifestPlaceholders = [appLabel: 'Phaw AI']
     }
 
     flavorDimensions "channel"
@@ -32,6 +33,7 @@ android {
             dimension "channel"
             applicationIdSuffix ".preview"
             versionNameSuffix "-preview"
+            manifestPlaceholders = [appLabel: "Phaw AI Preview"]
         }
     }
 }
