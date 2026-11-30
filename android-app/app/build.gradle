@@ -22,6 +22,18 @@ android {
         versionCode 9
         versionName '1.8'
     }
+
+    flavorDimensions "channel"
+    productFlavors {
+        production {
+            dimension "channel"
+        }
+        preview {
+            dimension "channel"
+            applicationIdSuffix ".preview"
+            versionNameSuffix "-preview"
+        }
+    }
 }
 
 dependencies {
