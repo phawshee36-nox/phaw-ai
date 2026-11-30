@@ -6,12 +6,16 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.*;
 import android.hardware.display.*;
+import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.CameraCharacteristics;
 import android.media.Image;
 import android.media.ImageReader;
 import android.media.projection.*;
 import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
+import android.provider.MediaStore;
+import android.widget.Toast;
 import android.speech.*;
 import android.speech.tts.TextToSpeech;
 import android.util.DisplayMetrics;
@@ -27,11 +31,11 @@ import android.util.Base64;
 import org.json.*;
 
 public class MainActivity extends Activity {
-    private static final int REQUEST_AUDIO=7302, REQUEST_IMAGE=7303, REQUEST_SCREEN_CAPTURE=7304;
+    private static final int REQUEST_AUDIO=7302, REQUEST_IMAGE=7303, REQUEST_SCREEN_CAPTURE=7304, REQUEST_CAMERA=7306;
     private static final String API="https://phaw-ai.phawshee903.workers.dev";
     private WebView webView;
     private boolean overlayPromptShown=false,screenCapturePending=false,startVoiceAfterLoad=false,webPageReady=false;
-    private boolean wakeWordEnabled=false,activityResumed=false,pendingWakePermission=false;
+    private boolean wakeWordEnabled=false,activityResumed=false,pendingWakePermission=false,pendingTorchAction=false;
     private SpeechRecognizer speechRecognizer;
     private PermissionRequest pendingMediaPermission;
     private TextToSpeech textToSpeech;
@@ -71,6 +75,83 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void stopSpeaking(){runOnUiThread(()->{if(textToSpeech!=null)textToSpeech.stop();});}
         @JavascriptInterface public void stopListening(){runOnUiThread(()->stopSpeechRecognizer());}
         @JavascriptInterface public void setWakeWordEnabled(boolean enabled){runOnUiThread(()->{wakeWordEnabled=enabled;if(!enabled){stopSpeechRecognizer();notifyWakeState(false,"Hey Phaw နားထောင်စနစ် ပိတ်ထားသည်။");return;}if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){pendingWakePermission=true;notifyWakeState(false,"မိုက်ခရိုဖုန်းခွင့်ပြုချက် တောင်းနေသည်...");requestAudioPermission();}else{notifyWakeState(true,"Hey Phaw ဖွင့်ထားသည်။ App ဖွင့်ထားချိန်မှာသာ နားထောင်မည်။");if(activityResumed)startWakeWordListening();}});}
+        @JavascriptInterface public void performDeviceAction(String action,String payload){runOnUiThread(()->confirmDeviceAction(action,payload));}
+    }
+    private void confirmDeviceAction(String action,String payload){
+        String title="Phaw AI — ဖုန်းလုပ်ဆောင်ချက်";
+        String description;
+        switch(action){
+            case "camera":description="Camera ကို ဖွင့်မယ်။";break;
+            case "flashlight_on":description="ဖုန်းရဲ့ Flashlight ကို ဖွင့်မယ်။";break;
+            case "flashlight_off":description="ဖုန်းရဲ့ Flashlight ကို ပိတ်မယ်။";break;
+            case "maps":description="Maps ကို ဖွင့်မယ်။ "+(payload==null?"":payload);break;
+            case "browser":description="Browser ကို ဖွင့်မယ်။";break;
+            case "youtube":description="YouTube ကို ဖွင့်မယ်။";break;
+            case "settings":description="ဖုန်း Settings ကို ဖွင့်မယ်။";break;
+            case "gallery":description="Gallery ကို ဖွင့်မယ်။";break;
+            case "calendar":description="Calendar ကို ဖွင့်မယ်။";break;
+            case "dialer":description="ဖုန်းခေါ်ဆိုရန် Dialer ကို ဖွင့်မယ်။ "+(payload==null?"":payload)+"\nPhaw က ဖုန်းခေါ်ဆိုမှုကို အလိုအလျောက် မစတင်ပါ။";break;
+            default:notifyDeviceAction("ဒီလုပ်ဆောင်ချက်ကို ခွင့်မပြုထားပါ။");return;
+        }
+        new AlertDialog.Builder(this).setTitle(title).setMessage(description)
+            .setNegativeButton("မလုပ်တော့",(d,w)->notifyDeviceAction("လုပ်ဆောင်ချက်ကို ပယ်ဖျက်လိုက်ပါပြီ။"))
+            .setPositiveButton("အတည်ပြုမယ်",(d,w)->executeDeviceAction(action,payload)).show();
+    }
+    private void executeDeviceAction(String action,String payload){
+        try{
+            Intent intent;
+            switch(action){
+                case "camera":intent=new Intent(MediaStore.ACTION_IMAGE_CAPTURE);break;
+                case "browser":intent=new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.google.com"));break;
+                case "maps":{
+                    String query=payload==null?"":payload.trim();
+                    intent=new Intent(Intent.ACTION_VIEW,Uri.parse("geo:0,0?q="+Uri.encode(query)));
+                    break;
+                }
+                case "dialer":{
+                    String number=payload==null?"":payload.replaceAll("[^0-9+*#]","");
+                    intent=new Intent(Intent.ACTION_DIAL);
+                    if(!number.isEmpty())intent.setData(Uri.parse("tel:"+Uri.encode(number)));
+                    break;
+                }
+                case "settings":intent=new Intent(Settings.ACTION_SETTINGS);break;
+                case "gallery":intent=new Intent(Intent.ACTION_PICK,MediaStore.Images.Media.EXTERNAL_CONTENT_URI);break;
+                case "calendar":intent=new Intent(Intent.ACTION_MAIN);intent.addCategory(Intent.CATEGORY_APP_CALENDAR);break;
+                case "youtube":{
+                    intent=getPackageManager().getLaunchIntentForPackage("com.google.android.youtube");
+                    if(intent==null)intent=new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.youtube.com"));
+                    break;
+                }
+                case "flashlight_on":setFlashlight(true);return;
+                case "flashlight_off":setFlashlight(false);return;
+                default:throw new IllegalArgumentException("Unsupported action");
+            }
+            if(intent.resolveActivity(getPackageManager())==null)throw new Exception("ဒီလုပ်ဆောင်ချက်အတွက် App မတွေ့ပါ။");
+            notifyDeviceAction("အတည်ပြုပြီးပါပြီ။ ဖွင့်နေသည်...");
+            startActivity(intent);
+        }catch(Exception e){notifyDeviceAction("လုပ်ဆောင်မရပါ။ "+e.getMessage());}
+    }
+    private void setFlashlight(boolean enabled){
+        if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
+            pendingTorchAction=enabled;requestPermissions(new String[]{Manifest.permission.CAMERA},REQUEST_CAMERA);return;
+        }
+        try{
+            CameraManager manager=(CameraManager)getSystemService(CAMERA_SERVICE);
+            for(String id:manager.getCameraIdList()){
+                CameraCharacteristics c=manager.getCameraCharacteristics(id);
+                Boolean flash=c.get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                Integer facing=c.get(CameraCharacteristics.LENS_FACING);
+                if(Boolean.TRUE.equals(flash)&&(facing==null||facing==CameraCharacteristics.LENS_FACING_BACK)){
+                    manager.setTorchMode(id,enabled);
+                    notifyDeviceAction(enabled?"Flashlight ဖွင့်ပြီးပါပြီ။":"Flashlight ပိတ်ပြီးပါပြီ။");
+                    return;
+                }
+            }
+            throw new Exception("ဒီဖုန်းမှာ Flashlight မတွေ့ပါ။");
+        }catch(Exception e){notifyDeviceAction("Flashlight အသုံးပြုမရပါ။ "+e.getMessage());}
+    }
+    private void notifyDeviceAction(String message){
+        runOnUiThread(()->{Toast.makeText(this,message,Toast.LENGTH_SHORT).show();if(webView!=null)webView.evaluateJavascript("window.PhawDeviceActionResult&&window.PhawDeviceActionResult("+JSONObject.quote(message)+")",null);});
     }
     private void requestAudioPermission(){if(Build.VERSION.SDK_INT>=23&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQUEST_AUDIO);}
     private void beginSpeechRecognition(){startSpeechRecognition(false);}
@@ -151,7 +232,7 @@ public class MainActivity extends Activity {
         if(speechRecognizer!=null){try{speechRecognizer.cancel();speechRecognizer.destroy();}catch(Exception ignored){}speechRecognizer=null;}
     }
     private void sendSpeechError(String message){runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.PhawNativeSpeechError("+JSONObject.quote(message)+")",null);});}
-    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==REQUEST_AUDIO){boolean granted=grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED;if(pendingMediaPermission!=null){PermissionRequest pending=pendingMediaPermission;pendingMediaPermission=null;if(granted)pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pending.deny();}else if(pendingWakePermission){pendingWakePermission=false;if(granted){notifyWakeState(true,"Hey Phaw ဖွင့်ထားသည်။ App ဖွင့်ထားချိန်မှာသာ နားထောင်မည်။");if(activityResumed)startWakeWordListening();}else{wakeWordEnabled=false;notifyWakeState(false,"မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရသေးပါ။");}}else if(granted)beginSpeechRecognition();else sendSpeechError("မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရသေးပါ။");}}
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==REQUEST_CAMERA){if(grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)setFlashlight(pendingTorchAction);else notifyDeviceAction("Flashlight အတွက် Camera ခွင့်ပြုချက် မရပါ။");return;}if(requestCode==REQUEST_AUDIO){boolean granted=grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED;if(pendingMediaPermission!=null){PermissionRequest pending=pendingMediaPermission;pendingMediaPermission=null;if(granted)pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pending.deny();}else if(pendingWakePermission){pendingWakePermission=false;if(granted){notifyWakeState(true,"Hey Phaw ဖွင့်ထားသည်။ App ဖွင့်ထားချိန်မှာသာ နားထောင်မည်။");if(activityResumed)startWakeWordListening();}else{wakeWordEnabled=false;notifyWakeState(false,"မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရသေးပါ။");}}else if(granted)beginSpeechRecognition();else sendSpeechError("မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရသေးပါ။");}}
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
         if(requestCode==REQUEST_IMAGE&&fileChooserCallback!=null){Uri[] result=null;if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null)result=new Uri[]{data.getData()};fileChooserCallback.onReceiveValue(result);fileChooserCallback=null;return;}
