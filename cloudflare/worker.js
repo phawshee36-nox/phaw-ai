@@ -28,7 +28,7 @@ export default { async fetch(request, env) {
    if(!audio || audio.length>7_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(audio)) return reply({error:"Invalid audio",details:"အသံဖိုင် မမှန်ပါ သို့မဟုတ် ၅ MB ထက်ကြီးနေပါတယ်။"},400);
    const audioBytes=Uint8Array.from(atob(audio),c=>c.charCodeAt(0));
    if(audioBytes.byteLength<1000) return reply({error:"Audio too short",details:"အသံဖမ်းချိန် အလွန်တိုနေပါတယ်။ ထပ်ပြောကြည့်ပါ။"},400);
-   const whisperInput={audio:Array.from(audioBytes)};
+   const whisperInput={audio:audioBytes.buffer};
    const requestedLanguage=typeof body.language==="string"?body.language:"auto";
    if(requestedLanguage==="my"||requestedLanguage==="en"){
     whisperInput.language=requestedLanguage;
