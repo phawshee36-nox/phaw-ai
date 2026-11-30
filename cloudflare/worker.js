@@ -1,4 +1,4 @@
-const ALLOWED_ORIGINS = new Set(["https://phaw-ai.onrender.com","https://phawshee36-nox.github.io","https://localhost","capacitor://localhost"]);
+const ALLOWED_ORIGINS = new Set(["https://phaw-ai.onrender.com","https://phaw-ai-v18-preview.onrender.com","https://phawshee36-nox.github.io","https://localhost","capacitor://localhost"]);
 async function hashSyncKey(key) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2,"0")).join(""); }
 export default { async fetch(request, env) {
  const origin=request.headers.get("Origin");
