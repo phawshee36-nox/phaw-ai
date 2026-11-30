@@ -64,6 +64,12 @@ jobs:
           assert status in (200,422), f"Speech smoke test failed: {status} {body}"
           assert "5006" not in body and "Type mismatch" not in body, f"Whisper input schema error: {body}"
           print("Cloud Sync OK; Whisper endpoint accepted WAV input (HTTP", status, ")")
+          status, body = post({"messages":[{"role":"user","content":"မြန်မာလို အဆင်ပြေပါတယ် ဟုသာ ဖြေပါ။"}]})
+          assert status == 200, f"AI chat smoke test failed: {status} {body}"
+          chat = json.loads(body)
+          choices = chat.get("choices") or []
+          assert choices and isinstance(choices[0].get("message",{}).get("content"),str) and choices[0]["message"]["content"].strip(), f"AI chat returned no answer: {body}"
+          print("Cloud Sync, Whisper speech and OpenRouter chat smoke tests passed.")
           PY
 
       - name: Validate website JavaScript syntax
