@@ -1,6 +1,7 @@
 package com.phaw.ai;
 
 import android.app.*;
+import android.content.pm.ServiceInfo;
 import android.content.*;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
@@ -31,7 +32,8 @@ public class FloatingAssistantService extends Service {
     private final ExecutorService network=Executors.newSingleThreadExecutor();
 
     @Override public void onCreate(){
-        super.onCreate(); createNotificationChannel(); startForeground(NOTIFICATION_ID,buildNotification());
+        super.onCreate(); createNotificationChannel();
+        if(Build.VERSION.SDK_INT>=34)startForeground(NOTIFICATION_ID,buildNotification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(NOTIFICATION_ID,buildNotification());
         wm=(WindowManager)getSystemService(WINDOW_SERVICE);
         tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&tts!=null){int r=tts.setLanguage(Locale.forLanguageTag("my-MM"));if(r==TextToSpeech.LANG_MISSING_DATA||r==TextToSpeech.LANG_NOT_SUPPORTED)tts.setLanguage(new Locale("my"));}});
         showBubble();
@@ -93,6 +95,7 @@ public class FloatingAssistantService extends Service {
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){updateAnswer("မိုက်ခရိုဖုန်းခွင့်ပြုချက် တောင်းနေပါတယ်...");Intent permission=new Intent(this,MainActivity.class);permission.setAction("com.phaw.ai.REQUEST_MIC_PERMISSION");permission.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);startActivity(permission);return;}
         if(!SpeechRecognizer.isRecognitionAvailable(this)){updateAnswer("ဖုန်းမှာ Google Speech Services မရှိသေးပါ။");return;}
         try{
+            if(Build.VERSION.SDK_INT>=34)startForeground(NOTIFICATION_ID,buildNotification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE|ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
             if(recognizer!=null){recognizer.destroy();recognizer=null;}
             recognizer=SpeechRecognizer.createSpeechRecognizer(this);
             recognizer.setRecognitionListener(new RecognitionListener(){
@@ -105,7 +108,8 @@ public class FloatingAssistantService extends Service {
             });
             Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"my-MM");i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,"my-MM");i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
             recognizer.startListening(i);
-        }catch(Exception e){updateAnswer("အသံစနစ် စတင်မရပါ။ "+e.getMessage());}
+        }catch(SecurityException e){updateAnswer("Android က နောက်ခံမိုက်ခရိုဖုန်းအသုံးပြုခွင့် မပေးသေးပါ။ Phaw AI App ကို အရင်ဖွင့်ပြီး ထပ်စမ်းပါ။");}
+        catch(Exception e){updateAnswer("အသံစနစ် စတင်မရပါ။ "+e.getMessage());}
     }
     private void askPhaw(String text){
         updateAnswer("သင်: "+text+"\nPhaw စဉ်းစားနေပါတယ်...");
