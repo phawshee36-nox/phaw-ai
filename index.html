@@ -310,6 +310,7 @@ let voiceReplyEnabled=false;
 let proactiveEnabled=localStorage.getItem('phaw-proactive-enabled')==='true';
 let lastUserActivity=Date.now();
 let lastProactiveAt=Number(localStorage.getItem('phaw-proactive-last')||0);
+let lastProactiveCheck=Number(localStorage.getItem('phaw-proactive-check')||0);
 let proactiveCheckBusy=false;
 let wakeWordEnabled=false;
 let imageBusy=false;
@@ -378,9 +379,9 @@ function markPhawActivity(){lastUserActivity=Date.now()}
 ['pointerdown','keydown','touchstart','input'].forEach(type=>document.addEventListener(type,markPhawActivity,{passive:true}));
 async function proactiveConversationCheck(){
  if(!proactiveEnabled||!voiceReplyEnabled||proactiveCheckBusy||document.visibilityState!=='visible'||!document.getElementById('chat').classList.contains('active'))return;
- if(Date.now()-lastUserActivity<4*60*1000||Date.now()-lastProactiveAt<45*60*1000)return;
+ if(Date.now()-lastUserActivity<4*60*1000||Date.now()-lastProactiveAt<45*60*1000||Date.now()-lastProactiveCheck<10*60*1000)return;
  if(document.getElementById('chatInput').value.trim()||cloudRecorder?.state==='recording'||imageBusy||document.getElementById('sendBtn').disabled||!state.messages.some(m=>m.role==='user'))return;
- proactiveCheckBusy=true;
+ proactiveCheckBusy=true;lastProactiveCheck=Date.now();localStorage.setItem('phaw-proactive-check',String(lastProactiveCheck));
  try{
   const recent=state.messages.filter(m=>m.role==='user'||m.role==='bot').slice(-12).map(m=>({role:m.role==='bot'?'assistant':'user',content:m.text||''}));
   const memories=state.memories.slice(-20).map(x=>x.text),tasks=state.tasks.filter(x=>!x.done).slice(0,10).map(x=>x.text);
