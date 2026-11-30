@@ -28,6 +28,7 @@ public class FloatingAssistantService extends Service {
     private SpeechRecognizer recognizer;
     private TextToSpeech tts;
     private boolean voiceOutput=true, listening=false;
+    private final JSONArray voiceHistory=new JSONArray();
     private TextView answerView,voiceButton,speakerButton;
     private final ExecutorService network=Executors.newSingleThreadExecutor();
 
@@ -116,16 +117,17 @@ public class FloatingAssistantService extends Service {
         network.execute(()->{
             HttpURLConnection c=null;
             try{
-                URL url=new URL(API);c=(HttpURLConnection)url.openConnection();c.setRequestMethod("POST");c.setConnectTimeout(20000);c.setReadTimeout(60000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");
                 JSONObject user=new JSONObject();user.put("role","user");user.put("content",text);
-                JSONArray messages=new JSONArray();messages.put(user);
-                JSONObject body=new JSONObject();body.put("messages",messages);
+                voiceHistory.put(user);while(voiceHistory.length()>12)voiceHistory.remove(0);
+                JSONObject body=new JSONObject();body.put("messages",voiceHistory);
+                c=(HttpURLConnection)new URL(API).openConnection();c.setRequestMethod("POST");c.setConnectTimeout(20000);c.setReadTimeout(60000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");
                 try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes("UTF-8"));}
-                InputStream in=c.getResponseCode()<400?c.getInputStream():c.getErrorStream();ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)bytes.write(buf,0,n);
+                int status=c.getResponseCode();InputStream in=status<400?c.getInputStream():c.getErrorStream();ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)bytes.write(buf,0,n);
                 JSONObject result=new JSONObject(new String(bytes.toByteArray(),"UTF-8"));
-                if(c.getResponseCode()>=400)throw new Exception(result.optString("details",result.optString("error","API error")));
+                if(status>=400)throw new Exception(result.optString("details",result.optString("error","API Error")));
                 JSONArray choices=result.optJSONArray("choices");if(choices==null||choices.length()==0)throw new Exception("AI အဖြေမရရှိပါ");
                 String answer=choices.getJSONObject(0).getJSONObject("message").optString("content","အဖြေမရရှိပါ");
+                JSONObject assistant=new JSONObject();assistant.put("role","assistant");assistant.put("content",answer);voiceHistory.put(assistant);while(voiceHistory.length()>12)voiceHistory.remove(0);
                 updateAnswer("သင်: "+text+"\n\nPhaw: "+answer);
                 if(voiceOutput&&tts!=null)new Handler(Looper.getMainLooper()).post(()->{if(tts!=null)tts.speak(answer,TextToSpeech.QUEUE_FLUSH,null,"phaw-floating-answer");});
             }catch(Exception e){updateAnswer("ချိတ်ဆက်မှု အမှား: "+e.getMessage());}
