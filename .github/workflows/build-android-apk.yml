@@ -117,7 +117,8 @@ jobs:
           worker = open("cloudflare/worker.js", encoding="utf-8").read()
           html = open("index.html", encoding="utf-8").read()
           checks = {
-              "DuckDuckGo search provider": "html.duckduckgo.com/html/" in worker,
+              "DuckDuckGo Lite search provider": "lite.duckduckgo.com/lite/" in worker,
+              "DuckDuckGo result link parser": "uddg" in worker and "result-snippet" in worker,
               "Search result count capped": "results.length>=8" in worker,
               "Freshness terms append current year": "new Date().getUTCFullYear()" in worker,
               "Search answers grounded in results": "answer from the supplied current search results" in worker,
