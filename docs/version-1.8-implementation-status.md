@@ -41,12 +41,12 @@
 - Verify the Screen Vision bridge and Android MediaProjection lifecycle on a real Android device; inspect captured-image dimensions, rotation, and cleanup behavior.
 - Verify image upload and screenshot understanding end-to-end against the deployed Vision-capable model.
 - Add a robust browser-side timeout, HTTP status and JSON parsing guard for chat/vision requests; show actionable offline/network errors.
-- Implement actual offline inference only if a small on-device model can run within Android device storage/RAM/latency limits. Until then, clearly label offline access separately from offline AI inference.
-- Replace Sync Code-based identity with verified Google-account-scoped sync. Apply the additive D1 migration only after backing up the database; do not delete legacy Sync Code data.
+- Finish the LiteRT-LM on-device model integration, verify its Kotlin/Java build, download and checksum validation, and real-device CPU inference. The app must label its 614 MB model download and distinguish text-only offline AI from online search, vision, and speech.
+- Google-account-scoped sync is now implemented in the v1.8 branch and Worker v1.20; verify a real Google login, encrypted upload/restore, and two-device conflict flow before release. Legacy Sync Code data remains untouched.
 - Validate Burmese, English, and S'gaw Karen prompts and speech recognition. Do not claim language parity until measured.
 - Audit TTS availability and voice quality on the target Redmi K80 Ultra.
 - Add regression checks for Google-only login, cloud sync isolation, image payloads, speech payloads, and offline behavior.
-- Update website/Android version numbers to 1.8 only after the feature set is integrated and the release candidate is built.
+- Website and Android preview are labelled Version 1.8; production main remains Version 1.7 until all acceptance gates pass.
 - Build APK, verify signature and package identity, install on device, and test before sharing an install link.
 
 ## Acceptance gates
@@ -67,23 +67,32 @@
 
 ## Additional implementation completed after baseline
 
-- Added an opt-in Web Search toggle in chat. The Worker retrieves up to five DuckDuckGo HTML results, passes them as untrusted reference material to the model, and returns source URLs. Search is off by default.
+- Added an opt-in Web Search toggle in chat. The Worker retrieves up to eight DuckDuckGo HTML results, passes them as untrusted reference material to the model, and returns source URLs. Search is off by default.
 - Added the isolated Preview website to Worker CORS allow-list; the Preview browser smoke test confirmed the v1.8 page, Burmese chat reply, and no observed CORS/network error.
 - Added browser-side API timeout and JSON/error handling to make failed requests more actionable.
 - Added Google-account-scoped cloud sync. Google ID tokens are verified server-side; account identifiers are SHA-256 hashed; short-lived session tokens are stored hashed with a 30-day expiry; cloud data is encrypted with AES-GCM using a Cloudflare Worker secret before being stored in D1. Existing Sync Code data remains untouched.
 - Applied additive D1 tables for `google_account_data` and `google_sessions`; legacy `sync_data` was preserved.
 - Deployed Worker v1.20 with Preview CORS, Google account sync, and Web Search.
 - CI run #82 passed for the latest app/backend source at the time of this status update. It verified Cloud Sync and Whisper endpoint acceptance (HTTP 200), invalid Google identity rejection (unless edge security blocks the CI-origin request), Google account sync wiring and encryption, opt-in Web Search wiring, Screen Vision bridge checks, proactive voice checks, Android debug APK build, package/version identity, and APK signature v1/v2.
-- Browser automation verified the Preview Website and a live Burmese chat exchange. A separate browser run enabled Web Search, queried Cloudflare Workers AI, received a Burmese answer with a source URL, and turned the toggle back off.
+- Browser automation verified the Preview Website and a live Burmese chat exchange. A separate browser run verified Web Search freshness: the first run exposed stale results, so the Worker was updated to use browser headers and current-year query expansion. A repeat browser test returned Android 17 with eight source links in Burmese. Search remains opt-in.
 
 ## Still not verified / not complete
 
 - Real Android install and runtime test on the target Redmi K80 Ultra. CI validates the APK build and signature only; it does not install the app on that physical device.
-- Burmese speech recognition quality in a real room and with the phone's actual speech-recognition provider.
+- Burmese speech recognition quality in a real room and with the phone's actual speech-recognition provider. CI verifies Whisper payload acceptance and schema, not transcript accuracy.
 - Burmese TTS voice availability and naturalness on the target device. Android TTS currently requests `my-MM`; actual installed voice quality depends on the device's TTS engine and language data.
 - Screen Vision capture lifecycle, screen rotation/dimensions, and screenshot analysis on the physical device.
-- Google Login and cross-device Cloud Sync with a real user Google account. CI validates code paths and rejects an invalid token; it does not perform an authenticated user login.
-- S'gaw Karen language quality and speech recognition have not been measured.
-- Actual on-device Offline AI inference is not implemented. Current offline capability is cached app-shell/local-data access only. Do not describe it as offline AI.
+- Google Login and cross-device Cloud Sync with a real user Google account. Backend encryption, session storage, D1 schema and client conflict handling are implemented, but no authenticated user login or two-device restore has been performed.
+- S'gaw Karen language quality and speech recognition have not been measured; this remains a language-quality gap.
+- On-device Offline AI integration is now in progress: LiteRT-LM 0.18.0 and Qwen3-0.6B (614 MB) download/verification/native bridge code have been added to the v1.8 branch. The first APK build failed due Java/Kotlin JVM target mismatch; the target was aligned to JVM 17 and the next CI build is pending. No offline inference has yet been run on the Redmi K80 Ultra.
 - Wake-word operation is app-open only and requires Android speech-recognition services; it is not an always-on background service.
-- Final signed release APK / Play Store release is not prepared. Current APK is a debug/test build.
+- Final signed release APK / Play Store release is not prepared. Current CI artifacts are debug/test builds only.
+
+
+## Latest offline AI implementation (2026-11-30)
+- Added Kotlin support and Google's LiteRT-LM Android runtime (litertlm-android 0.18.0).
+- Added a Qwen3-0.6B model downloader using the public LiteRT Community model file, with minimum-size and SHA-256 integrity checks. The model is stored in the app's private files directory and is not bundled in the APK.
+- Added a single-threaded native inference manager using the CPU backend, plus WebView bridge callbacks for download progress, local answers, and status.
+- Added explicit Offline AI mode and a one-time model download control. When offline, text prompts route to the local model; image understanding remains online-only.
+- The model is approximately 614 MB. The user must download it once on the Android device while online. The local model is a compact assistant and must not be represented as equal to the online model.
+- First compile exposed a Java/Kotlin JVM target mismatch. Both were aligned to JVM 17; final compilation and real-device inference remain pending.
