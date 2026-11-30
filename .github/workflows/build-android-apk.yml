@@ -154,7 +154,7 @@ jobs:
       - name: Verify APK package and signature
         run: |
           APK="android-app/app/build/outputs/apk/debug/app-debug.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "package: name='com.phaw.ai'.*versionCode='8'.*versionName='1.7'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "package: name='com.phaw.ai'.*versionCode='9'.*versionName='1.8'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
 
       - name: Upload installable APK
