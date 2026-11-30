@@ -92,7 +92,15 @@ public class FloatingAssistantService extends Service {
     }
     private void hidePanel(){if(panel!=null){try{wm.removeView(panel);}catch(Exception ignored){}panel=null;answerView=null;voiceButton=null;speakerButton=null;}}
     private void updateAnswer(String text){new Handler(Looper.getMainLooper()).post(()->{if(answerView!=null)answerView.setText(text);});}
-    private void startListening(){\n        updateAnswer("Phaw AI စကားပြောမျက်နှာပြင်ကို ဖွင့်နေပါတယ်...");\n        Intent voice=new Intent(this,MainActivity.class);\n        voice.setAction("com.phaw.ai.START_VOICE_CHAT");\n        voice.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);\n        try{startActivity(voice);hidePanel();}\n        catch(Exception e){updateAnswer("Phaw AI ကို ဖွင့်မရပါ။ "+e.getMessage());}\n    }\n    private void askPhaw(String text){
+    private void startListening(){
+        updateAnswer("Phaw AI စကားပြောမျက်နှာပြင်ကို ဖွင့်နေပါတယ်...");
+        Intent voice=new Intent(this,MainActivity.class);
+        voice.setAction("com.phaw.ai.START_VOICE_CHAT");
+        voice.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        try{startActivity(voice);hidePanel();}
+        catch(Exception e){updateAnswer("Phaw AI ကို ဖွင့်မရပါ။ "+e.getMessage());}
+    }
+    private void askPhaw(String text){
         updateAnswer("သင်: "+text+"\nPhaw စဉ်းစားနေပါတယ်...");
         network.execute(()->{
             HttpURLConnection c=null;
