@@ -282,13 +282,13 @@ function detectDeviceCommand(raw){
   if(opening||/(on|turn on)/.test(t))return {action:'flashlight_on',payload:''};
  }
  if(/(ကင်မရာ|camera)/.test(t)&&opening)return {action:'camera',payload:''};
- if(/(မြေပုံ|maps?|google maps)/.test(t)&&opening){const m=t.match(/(?:to|သို့|ကို)\\s*(.+)$/i);return {action:'maps',payload:m?m[1]:''}}
+ if(/(မြေပုံ|maps?|google maps)/.test(t)&&opening){const m=t.match(/(?:to|သို့|ကို)\s*(.+)$/i);return {action:'maps',payload:m?m[1]:''}}
  if(/(browser|chrome|အင်တာနက်)/.test(t)&&opening)return {action:'browser',payload:''};
  if(/youtube/.test(t)&&opening)return {action:'youtube',payload:''};
  if(/(ဆက်တင်|settings?)/.test(t)&&opening)return {action:'settings',payload:''};
  if(/(ပြခန်း|gallery|ဓာတ်ပုံတွေ|ပုံတွေ)/.test(t)&&opening)return {action:'gallery',payload:''};
  if(/(calendar|ပြက္ခဒိန်)/.test(t)&&opening)return {action:'calendar',payload:''};
- if(/(ဖုန်းခေါ်|နံပါတ်ခေါ်|dial|call)/.test(t)){const m=t.match(/[+]?[(]?[0-9][0-9()\\s-]{5,}[0-9]/);return {action:'dialer',payload:m?m[0].replace(/[()\\s-]/g,''):''}}
+ if(/(ဖုန်းခေါ်|နံပါတ်ခေါ်|dial|call)/.test(t)){const m=t.match(/[+]?[(]?[0-9][0-9()\s-]{5,}[0-9]/);return {action:'dialer',payload:m?m[0].replace(/[()\s-]/g,''):''}}
  return null;
 }
 document.getElementById('heyPhawToggle').onclick=()=>{if(!window.PhawNative||typeof window.PhawNative.setWakeWordEnabled!=='function'){setVoiceStatus('Hey Phaw နားထောင်စနစ်ကို Android APK မှာသာ အသုံးပြုနိုင်ပါတယ်။');return}window.PhawNative.setWakeWordEnabled(!wakeWordEnabled)};
