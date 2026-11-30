@@ -256,24 +256,22 @@ async function googleAccountSync(firstLogin=false){
    const remoteCount=restored.messages.length+restored.memories.length+restored.tasks.length;
    if(firstLogin&&remoteCount>0){
     if(localCount===0||await confirmSyncAction('ဤ Google အကောင့်တွင် သိမ်းထားသော Chat၊ Memory နှင့် Tasks များရှိသည်။ ဒီဖုန်းထဲသို့ ပြန်ယူမလား။')){
-     state=restored;localStorage.setItem(KEY,JSON.stringify(state));render();
+     state=restored;localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem('phaw-google-sync-updated-'+session.sub,String(remote.updatedAt||Date.now()));render();
     }else{
      if(!await confirmSyncAction('ဒီဖုန်းထဲက ဒေတာကို Google အကောင့် Cloud Sync ထဲသို့ တင်သိမ်းမလား။'))return;
      const snapshot=JSON.parse(JSON.stringify(state));snapshot.messages.forEach(m=>delete m.imageData);
-     await workerPost({action:'google-sync:put',credential:googleCredential,data:snapshot});
+     const saved=await workerPost({action:'google-sync:put',credential:googleCredential,data:snapshot});localStorage.setItem('phaw-google-sync-updated-'+session.sub,String(saved.updatedAt||Date.now()));
     }
    }else if(remote.updatedAt>Number(localStorage.getItem('phaw-google-sync-updated-'+session.sub)||0)&&!firstLogin){
-    // Keep local data authoritative during background sync; never silently overwrite it.
-    const snapshot=JSON.parse(JSON.stringify(state));snapshot.messages.forEach(m=>delete m.imageData);
-    const saved=await workerPost({action:'google-sync:put',credential:googleCredential,data:snapshot});
-    localStorage.setItem('phaw-google-sync-updated-'+session.sub,String(saved.updatedAt||Date.now()));
+    const status=document.getElementById('googleLoginStatus');if(status)status.textContent='အခြားစက်မှ ဒေတာအသစ်ရှိနေသည်။ ဒေတာမပျောက်စေရန် ဒီစက်မှ အလိုအလျောက် မအစားထိုးပါ။ Google Login ပြန်ဝင်ပြီး ဒေတာပြန်ယူပါ။';
+    return;
    }
   }else{
    const snapshot=JSON.parse(JSON.stringify(state));snapshot.messages.forEach(m=>delete m.imageData);
    const saved=await workerPost({action:'google-sync:put',credential:googleCredential,data:snapshot});
    localStorage.setItem('phaw-google-sync-updated-'+session.sub,String(saved.updatedAt||Date.now()));
   }
-  const status=document.getElementById('googleLoginStatus');if(status)status.textContent='Google Login နှင့် စာဝှက်ထားသော Cloud Sync ချိတ်ဆက်ပြီးပါပြီ။';
+  const status=document.getElementById('googleLoginStatus');if(status)status.textContent='Google Login နှင့် Cloud Sync ချိတ်ဆက်ပြီးပါပြီ။ HTTPS ဖြင့် ပို့ဆောင်ပြီး Cloudflare D1 တွင် သိမ်းထားသည်။';
  }catch(error){
   const status=document.getElementById('googleLoginStatus');if(status)status.textContent='Google Sync မအောင်မြင်ပါ · '+error.message;
  }finally{googleSyncBusy=false}
