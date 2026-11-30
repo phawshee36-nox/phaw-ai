@@ -66,7 +66,7 @@ public class MainActivity extends Activity {
     private class NativeBridge{
         @JavascriptInterface public void startListening(){runOnUiThread(()->{if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestAudioPermission();else beginSpeechRecognition();});}
         @JavascriptInterface public void speakText(String text){runOnUiThread(()->{if(textToSpeech!=null&&text!=null&&!text.trim().isEmpty())textToSpeech.speak(text,TextToSpeech.QUEUE_FLUSH,null,"phaw-answer");});}
-        @JavascriptInterface public void stopSpeaking(){runOnUiThread(()->{if(textToSpeech!=null)textToSpeech.stop();});}
+        @JavascriptInterface public void stopSpeaking(){runOnUiThread(()->{if(textToSpeech!=null)textToSpeech.stop();});}\n        @JavascriptInterface public void stopListening(){runOnUiThread(()->{if(speechRecognizer!=null){try{speechRecognizer.destroy();}catch(Exception ignored){}speechRecognizer=null;}});}
     }
     private void requestAudioPermission(){if(Build.VERSION.SDK_INT>=23&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQUEST_AUDIO);}
     private void beginSpeechRecognition(){
