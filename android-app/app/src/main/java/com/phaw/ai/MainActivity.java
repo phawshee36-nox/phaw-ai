@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     private TextToSpeech textToSpeech;
     private ValueCallback<Uri[]> fileChooserCallback;
     private MediaProjectionManager projectionManager;
+    private OfflineModelManager offlineModelManager;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final ExecutorService network=Executors.newSingleThreadExecutor();
     private final BroadcastReceiver screenResultReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){screenCapturePending=false;String answer=intent.getStringExtra("answer");showScreenAnswer(answer==null?"Screen အဖြေမရရှိပါ။":answer);}};
@@ -53,6 +54,11 @@ public class MainActivity extends Activity {
         webView=new WebView(this);webView.setBackgroundColor(Color.rgb(16,13,22));
         WebSettings settings=webView.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setDatabaseEnabled(true);settings.setLoadsImagesAutomatically(true);settings.setMediaPlaybackRequiresUserGesture(false);settings.setSupportZoom(false);settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);
         webView.addJavascriptInterface(new NativeBridge(),"PhawNative");
+        offlineModelManager=new OfflineModelManager(this,new OfflineModelManager.Listener(){
+            @Override public void onStatus(String message){if(webView!=null)webView.evaluateJavascript("window.PhawOfflineStatus&&window.PhawOfflineStatus("+JSONObject.quote(message)+")",null);}
+            @Override public void onAnswer(String message){if(webView!=null)webView.evaluateJavascript("window.PhawOfflineAnswer&&window.PhawOfflineAnswer("+JSONObject.quote(message)+")",null);}
+        });
+        if(offlineModelManager.isModelDownloaded())offlineModelManager.downloadAndLoad();
         webView.setWebViewClient(new WebViewClient(){@Override public void onPageFinished(WebView view,String url){super.onPageFinished(view,url);webPageReady=true;runPendingNativeVoice();}@Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){Uri uri=request.getUrl();if(("phaw-ai.onrender.com".equalsIgnoreCase(uri.getHost())||"phaw-ai-v18-preview.onrender.com".equalsIgnoreCase(uri.getHost()))&&"https".equalsIgnoreCase(uri.getScheme()))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception ignored){}return true;}});
         webView.setWebChromeClient(new WebChromeClient(){@Override public void onPermissionRequest(PermissionRequest request){runOnUiThread(()->{boolean audio=false;for(String resource:request.getResources())if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource))audio=true;if(!audio){request.deny();return;}if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});}else{if(pendingMediaPermission!=null)pendingMediaPermission.deny();pendingMediaPermission=request;requestAudioPermission();}});}@Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){
             if(fileChooserCallback!=null)fileChooserCallback.onReceiveValue(null);fileChooserCallback=callback;
@@ -74,6 +80,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void speakText(String text){runOnUiThread(()->{if(textToSpeech!=null&&text!=null&&!text.trim().isEmpty())textToSpeech.speak(text,TextToSpeech.QUEUE_FLUSH,null,"phaw-answer");});}
         @JavascriptInterface public void stopSpeaking(){runOnUiThread(()->{if(textToSpeech!=null)textToSpeech.stop();});}
         @JavascriptInterface public void stopListening(){runOnUiThread(()->stopSpeechRecognizer());}
+        @JavascriptInterface public void downloadOfflineModel(){if(offlineModelManager!=null)offlineModelManager.downloadAndLoad();}
+        @JavascriptInterface public void sendOfflineMessage(String text){if(offlineModelManager!=null)offlineModelManager.send(text==null?"":text);}
+        @JavascriptInterface public boolean isOfflineModelDownloaded(){return offlineModelManager!=null&&offlineModelManager.isModelDownloaded();}
         // Version 1.8: invoke the Android system consent prompt before any screen capture.
         @JavascriptInterface public void requestScreenCapture(){runOnUiThread(()->startScreenShareConsent());}
         @JavascriptInterface public void setWakeWordEnabled(boolean enabled){runOnUiThread(()->{wakeWordEnabled=enabled;if(!enabled){stopSpeechRecognizer();notifyWakeState(false,"Hey Phaw နားထောင်စနစ် ပိတ်ထားသည်။");return;}if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){pendingWakePermission=true;notifyWakeState(false,"မိုက်ခရိုဖုန်းခွင့်ပြုချက် တောင်းနေသည်...");requestAudioPermission();}else{notifyWakeState(true,"Hey Phaw ဖွင့်ထားသည်။ App ဖွင့်ထားချိန်မှာသာ နားထောင်မည်။");if(activityResumed)startWakeWordListening();}});}
@@ -250,5 +259,5 @@ public class MainActivity extends Activity {
     @Override protected void onPause(){activityResumed=false;stopSpeechRecognizer();super.onPause();}
     @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);if(webView!=null)webView.saveState(out);}
     @Override public void onBackPressed(){if(webView!=null&&webView.canGoBack())webView.goBack();else super.onBackPressed();}
-    @Override protected void onDestroy(){if(receiverRegistered){try{unregisterReceiver(screenResultReceiver);}catch(Exception ignored){}receiverRegistered=false;}if(pendingMediaPermission!=null){pendingMediaPermission.deny();pendingMediaPermission=null;}stopSpeechRecognizer();if(textToSpeech!=null){textToSpeech.stop();textToSpeech.shutdown();textToSpeech=null;}if(fileChooserCallback!=null){fileChooserCallback.onReceiveValue(null);fileChooserCallback=null;}if(webView!=null){webView.removeJavascriptInterface("PhawNative");webView.destroy();}network.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){if(receiverRegistered){try{unregisterReceiver(screenResultReceiver);}catch(Exception ignored){}receiverRegistered=false;}if(pendingMediaPermission!=null){pendingMediaPermission.deny();pendingMediaPermission=null;}stopSpeechRecognizer();if(offlineModelManager!=null){offlineModelManager.close();offlineModelManager=null;}if(textToSpeech!=null){textToSpeech.stop();textToSpeech.shutdown();textToSpeech=null;}if(fileChooserCallback!=null){fileChooserCallback.onReceiveValue(null);fileChooserCallback=null;}if(webView!=null){webView.removeJavascriptInterface("PhawNative");webView.destroy();}network.shutdownNow();super.onDestroy();}
 }
