@@ -123,3 +123,14 @@
 - GitHub Actions run 132 passed all validation, Worker smoke tests, both APK builds, package/version checks, app-label check, and v1/v2 signature verification.
 - The side-by-side preview APK artifact contains both production-ID debug and preview-ID debug packages. The preview package is the safe one to use for target-device testing.
 - The preview APK is still a debug/test build, not a release-signed Play Store package.
+
+## Latest validation update (2026-11-30, 22:30 Myanmar time)
+
+- GitHub Actions run #138 completed successfully at commit `5b05f42c53e7a1d0be600521dc998cfb1f6e2be5`.
+- The Worker Web Search implementation was changed from unreliable HTML scraping to the OpenRouter `openrouter:web_search` server tool. Search is opt-in, capped at five results and one search use per request; citation annotations are returned to the app.
+- Cloudflare Worker script update completed successfully. Preview website deployment is live on Render.
+- Live browser retest: Burmese greeting chat returned a non-empty Burmese response; Web Search returned a current answer with external source URLs; the Web Search toggle was turned off after testing.
+- CI passed Worker JavaScript syntax, Google sync encryption/session wiring, Web Search tool/citation wiring, Screen Vision bridge checks, proactive voice safeguards, Android build, package/version identity, and APK v2 signature checks.
+- CI artifact `Phaw-AI-Android-APK` (artifact ID `15398966552`) contains production-debug and preview-debug APKs. These are engineering/test builds, not release-signed Play Store APKs.
+- Production `main` / Version 1.7 remains unchanged.
+- Still not verified: installation and runtime on the user's Redmi K80 Ultra; real Google sign-in and two-device sync; Burmese speech recognition accuracy and natural TTS; Screen Vision capture lifecycle; first-time Qwen3 model download and offline inference; S'gaw Karen voice support. These remain release blockers.
