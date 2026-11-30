@@ -38,6 +38,7 @@ jobs:
           response="$(curl -fsS https://phaw-ai.phawshee903.workers.dev/)"
           echo "$response"
           echo "$response" | grep -q '"status":"online"'
+          echo "$response" | grep -q '"version":"1.19"'
 
       - name: Smoke-test Cloud Sync and Burmese speech endpoint
         run: |
