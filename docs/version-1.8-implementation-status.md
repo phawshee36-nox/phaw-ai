@@ -105,3 +105,13 @@
 - Added cautious S'gaw Karen text-response guidance to both online and offline assistants. S'gaw Karen language quality remains unmeasured, and speech support is not available in the current selector.
 - Offline model context now includes up to ten recent messages, eight memories, and eight tasks on the first local inference turn after app start.
 - Worker v1.21 is live and its health endpoint reports Whisper large-v3-turbo with base64 input.
+
+
+## Verified CI build 118 (2026-11-30)
+- GitHub Actions run 118 completed successfully at commit 5a0957f048ee5fa0295d511f4f991d566852a700.
+- Live backend health check passed; Worker 1.21 was reachable.
+- Cloud Sync legacy endpoint, Whisper large-v3-turbo base64 audio payload, Burmese language hint, and OpenRouter chat smoke tests passed.
+- Static checks passed for Google-account sync/session encryption, Preview CORS, opt-in Web Search, Screen Vision bridge, proactive voice safeguards, Burmese TTS diagnostics, Burmese/English speech selection, and on-device LiteRT-LM wiring.
+- Android debug APK build, package/version identity, and v1/v2 signature verification passed. Artifact: Phaw-AI-Android-APK (debug/test only).
+- This CI run did not install the APK on the physical Redmi K80 Ultra, download the 614 MB model, run local inference, test Burmese TTS naturalness, or complete a real Google-account/two-device sync.
+- Production main branch remains Version 1.7; v1.8 remains isolated on upgrade/version-1.8.
