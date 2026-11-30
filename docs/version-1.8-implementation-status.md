@@ -1,0 +1,50 @@
+# Phaw AI Version 1.8 — implementation baseline
+
+## Release constraints
+- Keep the current Version 1.7 production site and APK unchanged until Version 1.8 passes validation.
+- Google/Gmail is the only supported sign-in provider.
+- Do not add image generation. Image upload, image understanding, OCR, and Android Screen Vision remain in scope.
+- Screen Vision UI must use the simple first-selected visual direction: restrained dark/purple card, clear copy, no sci-fi/Jarvis holograms.
+- Do not call the APK release-ready until CI build, install, and real-device tests pass.
+
+## Repository and deployment baseline (2026-11-30)
+- Repository: `phawshee36-nox/phaw-ai`
+- Production branch: `main`
+- Production website: `https://phaw-ai.onrender.com`
+- Worker endpoint: `https://phaw-ai.phawshee903.workers.dev`
+- Android app: native Java Activity + WebView, package `com.phaw.ai`
+- Main currently identifies itself as Version 1.7; Android Gradle versionName is 1.7 and versionCode is 8.
+- Google Identity Services is present in the main website. The Worker validates Google ID tokens against the configured OAuth client ID.
+- Existing Cloud Sync still uses a client-generated Sync Code and the D1 `sync_data` table. Google sign-in is not yet the identity key for cloud sync.
+- The Android app already contains a one-time MediaProjection screen capture service and sends the captured image to the multimodal AI Worker.
+- The Worker uses Gemini 2.5 Flash through OpenRouter for chat and image understanding, and Cloudflare Workers AI Whisper for speech transcription.
+- Whisper expects an array of audio bytes. The browser currently sends a base64 WAV string; the Worker decodes it and converts it to the required byte array before calling Whisper.
+- The service worker caches the app shell and local data remains in browser storage. This is offline access, not offline model inference.
+
+## Changes started on `upgrade/version-1.8`
+1. Added a Phaw Vision card in the chat view using the selected simple dark/purple design.
+2. Added a Screen Vision button that calls a native Android bridge method, without attempting screen capture from the website.
+3. Added a native bridge method that opens Android's MediaProjection consent flow.
+4. Routed the screen-analysis result back into the Phaw chat history so the user can continue asking questions about the captured screen.
+5. Kept the production `main` branch and deployed site unchanged.
+
+## Remaining implementation work
+- Verify the Screen Vision bridge and Android MediaProjection lifecycle on a real Android device; inspect captured-image dimensions, rotation, and cleanup behavior.
+- Verify image upload and screenshot understanding end-to-end against the deployed Vision-capable model.
+- Add a robust browser-side timeout, HTTP status and JSON parsing guard for chat/vision requests; show actionable offline/network errors.
+- Implement actual offline inference only if a small on-device model can run within Android device storage/RAM/latency limits. Until then, clearly label offline access separately from offline AI inference.
+- Replace Sync Code-based identity with verified Google-account-scoped sync. Apply the additive D1 migration only after backing up the database; do not delete legacy Sync Code data.
+- Validate Burmese, English, and S'gaw Karen prompts and speech recognition. Do not claim language parity until measured.
+- Audit TTS availability and voice quality on the target Redmi K80 Ultra.
+- Add regression checks for Google-only login, cloud sync isolation, image payloads, speech payloads, and offline behavior.
+- Update website/Android version numbers to 1.8 only after the feature set is integrated and the release candidate is built.
+- Build APK, verify signature and package identity, install on device, and test before sharing an install link.
+
+## Acceptance gates
+- Screen Vision is user-initiated and Android's own consent dialog is shown before capture.
+- A captured screen is analyzed by a vision-capable model; the result appears in chat and can be followed up.
+- Image understanding works without any image-generation feature.
+- Google authentication is verified server-side; cloud records are isolated by stable Google account subject, not email.
+- Local Chat, Memory, and Tasks remain available offline; the app does not falsely claim offline model inference.
+- Burmese/English/S'gaw Karen, voice input/output, and online web search are tested before being marked complete.
+- APK CI succeeds, APK signature/package/version are verified, and real-device installation and smoke tests pass.
