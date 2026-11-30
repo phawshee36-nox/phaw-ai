@@ -92,27 +92,7 @@ public class FloatingAssistantService extends Service {
     }
     private void hidePanel(){if(panel!=null){try{wm.removeView(panel);}catch(Exception ignored){}panel=null;answerView=null;voiceButton=null;speakerButton=null;}}
     private void updateAnswer(String text){new Handler(Looper.getMainLooper()).post(()->{if(answerView!=null)answerView.setText(text);});}
-    private void startListening(){
-        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){updateAnswer("မိုက်ခရိုဖုန်းခွင့်ပြုချက် တောင်းနေပါတယ်...");Intent permission=new Intent(this,MainActivity.class);permission.setAction("com.phaw.ai.REQUEST_MIC_PERMISSION");permission.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);startActivity(permission);return;}
-        if(!SpeechRecognizer.isRecognitionAvailable(this)){updateAnswer("ဖုန်းမှာ Google Speech Services မရှိသေးပါ။");return;}
-        try{
-            if(Build.VERSION.SDK_INT>=34)startForeground(NOTIFICATION_ID,buildNotification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE|ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
-            if(recognizer!=null){recognizer.destroy();recognizer=null;}
-            recognizer=SpeechRecognizer.createSpeechRecognizer(this);
-            recognizer.setRecognitionListener(new RecognitionListener(){
-                public void onReadyForSpeech(Bundle b){listening=true;updateAnswer("နားထောင်နေပါတယ်...");}
-                public void onBeginningOfSpeech(){} public void onRmsChanged(float r){} public void onBufferReceived(byte[] b){}
-                public void onEndOfSpeech(){updateAnswer("အသံကို စာသားပြောင်းနေပါတယ်...");}
-                public void onError(int e){listening=false;updateAnswer(e==SpeechRecognizer.ERROR_NO_MATCH?"စကားသံ မကြားရပါ။ ထပ်နှိပ်ပြီး ပြောပါ။":"အသံဖမ်းမရပါ။ မိုက်ခွင့်ပြုချက်နဲ့ Speech Services ကို စစ်ပါ။");}
-                public void onResults(Bundle b){listening=false;ArrayList<String> a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(a!=null&&!a.isEmpty())askPhaw(a.get(0));else updateAnswer("စကားသံ မရရှိပါ။");}
-                public void onPartialResults(Bundle b){} public void onEvent(int e,Bundle b){}
-            });
-            Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"my-MM");i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,"my-MM");i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
-            recognizer.startListening(i);
-        }catch(SecurityException e){updateAnswer("Android က နောက်ခံမိုက်ခရိုဖုန်းအသုံးပြုခွင့် မပေးသေးပါ။ Phaw AI App ကို အရင်ဖွင့်ပြီး ထပ်စမ်းပါ။");}
-        catch(Exception e){updateAnswer("အသံစနစ် စတင်မရပါ။ "+e.getMessage());}
-    }
-    private void askPhaw(String text){
+    private void startListening(){\n        updateAnswer("Phaw AI စကားပြောမျက်နှာပြင်ကို ဖွင့်နေပါတယ်...");\n        Intent voice=new Intent(this,MainActivity.class);\n        voice.setAction("com.phaw.ai.START_VOICE_CHAT");\n        voice.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);\n        try{startActivity(voice);hidePanel();}\n        catch(Exception e){updateAnswer("Phaw AI ကို ဖွင့်မရပါ။ "+e.getMessage());}\n    }\n    private void askPhaw(String text){
         updateAnswer("သင်: "+text+"\nPhaw စဉ်းစားနေပါတယ်...");
         network.execute(()->{
             HttpURLConnection c=null;
