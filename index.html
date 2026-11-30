@@ -102,6 +102,7 @@
       <div class="chat-tools">
         
         <button class="btn secondary" id="heyPhawToggle">Hey Phaw: ပိတ်</button>
+        <button class="btn secondary" id="screenVisionBtn">စခရင်ကို ကြည့်မယ်</button>
         <button class="btn secondary" id="voiceToggle">🔊 အသံပြန်ဖတ်: ပိတ်</button>
         <button class="btn secondary" id="speakLastBtn">နောက်ဆုံးအဖြေ ဖတ်မယ်</button>
         <button class="btn secondary" id="stopSpeakBtn">အသံရပ်မယ်</button>
@@ -331,6 +332,21 @@ function detectDeviceCommand(raw){
 }
 document.getElementById('heyPhawToggle').onclick=()=>{if(!window.PhawNative||typeof window.PhawNative.setWakeWordEnabled!=='function'){setVoiceStatus('Hey Phaw နားထောင်စနစ်ကို Android APK မှာသာ အသုံးပြုနိုင်ပါတယ်။');return}window.PhawNative.setWakeWordEnabled(!wakeWordEnabled)};
 document.getElementById('imageBtn').onclick=()=>document.getElementById('imageInput').click();
+document.getElementById('screenVisionBtn').onclick=()=>{
+ if(window.PhawNative&&typeof window.PhawNative.requestScreenCapture==='function'){
+  setVoiceStatus('Android ရဲ့ Screen ခွင့်ပြုချက်ကို စောင့်နေပါတယ်...');
+  window.PhawNative.requestScreenCapture();
+ }else{
+  setVoiceStatus('Screen Vision ကို Phaw AI Android APK မှာ အသုံးပြုနိုင်ပါတယ်။');
+ }
+};
+window.PhawScreenCaptureResult=function(answer){
+ const text=String(answer||'Screen အဖြေမရရှိပါ။');
+ state.messages.push({role:'bot',text});
+ save();
+ setVoiceStatus('Screen ကို ဖတ်ပြီးပါပြီ။');
+ speakAnswer(text);
+};
 document.getElementById('imageInput').onchange=async e=>{
  const file=e.target.files&&e.target.files[0];if(!file)return;
  if(!file.type.startsWith('image/')){setVoiceStatus('ပုံဖိုင်ကိုသာ ရွေးချယ်ပါ။');return}
