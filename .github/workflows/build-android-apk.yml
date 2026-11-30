@@ -84,6 +84,23 @@ jobs:
           PY
           node --check /tmp/phaw-ai-inline.js
 
+      - name: Validate Android manifest permissions and app identity
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("android-app/app/src/main/AndroidManifest.xml").getroot()
+          ns = {"a": "http://schemas.android.com/apk/res/android"}
+          perms = {node.attrib.get("{http://schemas.android.com/apk/res/android}name") for node in root.findall("uses-permission")}
+          required = {"android.permission.INTERNET", "android.permission.RECORD_AUDIO"}
+          missing = required - perms
+          assert not missing, f"Missing required permissions: {sorted(missing)}"
+          app = root.find("application")
+          assert app is not None and app.attrib.get("{http://schemas.android.com/apk/res/android}label") == "Phaw AI"
+          activities = root.findall("application/activity")
+          assert any(a.attrib.get("{http://schemas.android.com/apk/res/android}name") == ".MainActivity" for a in activities)
+          print("Android manifest identity and core permissions validated.")
+          PY
+
       - name: Build debug APK
         working-directory: android-app
         run: gradle --no-daemon assembleDebug
