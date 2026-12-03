@@ -112,8 +112,7 @@ jobs:
           assert.equal(response.status,200,JSON.stringify(result));
           assert.equal(result.text,"မင်္ဂလာပါ");
           assert.equal(captured.model,"@cf/openai/whisper-large-v3-turbo");
-          assert.ok(Array.isArray(captured.input.audio),"Whisper audio must be a uint8 byte array");
-          assert.ok(captured.input.audio.every(byte=>Number.isInteger(byte)&&byte>=0&&byte<=255),"Whisper audio array must contain uint8 values");
+          assert.ok(captured.input.audio instanceof Uint8Array,"Whisper audio must be passed as Uint8Array binary");
           assert.equal(captured.input.language,"my");
           assert.match(captured.input.initial_prompt,/Burmese script/);
           const bad = await worker.fetch(new Request("https://worker.test/", {method:"POST",headers,body:JSON.stringify({action:"speech:transcribe",audio:"not-base64"})}),env,{});
@@ -168,7 +167,7 @@ jobs:
           worker = open("cloudflare/worker.js", encoding="utf-8").read()
           checks = {
               "Base64 audio decoded to bytes": "Uint8Array.from(atob(audio)" in worker,
-              "Whisper receives documented uint8 audio array": 'whisperInput={audio:Array.from(audioBytes)}' in worker,
+              "Whisper receives binary Uint8Array audio": 'whisperInput={audio:audioBytes}' in worker,
               "Burmese language hint retained": "whisperInput.initial_prompt" in worker and 'whisperInput.language=requestedLanguage' in worker,
               "Whisper large-v3-turbo selected": '@cf/openai/whisper-large-v3-turbo' in worker,
           }
