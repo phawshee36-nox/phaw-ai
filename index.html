@@ -562,7 +562,7 @@ async function readDocumentFile(file){
  let extracted=file.name.toLowerCase().endsWith('.pdf')?await extractPdfText(file):await file.text();
  extracted=String(extracted||'').replace(/\u0000/g,'').trim();
  if(!extracted)throw new Error('ဖိုင်ထဲမှ ဖတ်ရှုနိုင်သော စာသား မတွေ့ပါ။ Scan PDF ဖြစ်ပါက OCR လိုအပ်နိုင်သည်။');
- if(extracted.length>24000)extracted=extracted.slice(0,24000)+'\\n[စာသား 24,000 လုံးအထိသာ ထည့်သွင်းထားသည်]';
+ if(extracted.length>24000)extracted=extracted.slice(0,24000)+'\n[စာသား 24,000 လုံးအထိသာ ထည့်သွင်းထားသည်]';
  return {name:file.name,text:extracted};
 }
 document.getElementById('documentInput').onchange=async e=>{
@@ -749,8 +749,9 @@ document.getElementById('sendBtn').onclick = async () => {
   }
   if((offlineModeEnabled||!navigator.onLine)&&window.PhawNative&&typeof window.PhawNative.sendOfflineMessage==='function'){
     if(pendingImageData){state.messages.push({role:'user',text:v||'ဒီပုံကို ကြည့်ပါ။'});state.messages.push({role:'bot',text:'Offline AI က လက်ရှိစာသားကိုသာ နားလည်နိုင်သေးပါတယ်။ ပုံနားလည်ရန် အင်တာနက်ပြန်ချိတ်ပါ။'});pendingImageData='';document.getElementById('imagePreview').style.display='none';save();return}
-    state.messages.push({role:'user',text:v});el.value='';btn.disabled=true;btn.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="30 20"/></svg>';save();
-    window.PhawNative.sendOfflineMessage(v,JSON.stringify({messages:state.messages.slice(-11,-1).map(m=>({role:m.role,text:m.text||''})),memories:state.memories.slice(-8),tasks:state.tasks.slice(-8)}));return;
+    const offlinePrompt=(v|| (pendingDocument.text?'ဒီစာရွက်စာတမ်းကို ဖတ်ပြီး ရှင်းပြပါ။':''))+(pendingDocument.text?'\n\n[Attached document: '+pendingDocument.name+']\n'+pendingDocument.text:'');
+    state.messages.push({role:'user',text:offlinePrompt});el.value='';pendingDocument={name:'',text:''};document.getElementById('documentPreview').style.display='none';btn.disabled=true;btn.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="30 20"/></svg>';save();
+    window.PhawNative.sendOfflineMessage(offlinePrompt,JSON.stringify({messages:state.messages.slice(-11,-1).map(m=>({role:m.role,text:m.text||''})),memories:state.memories.slice(-8),tasks:state.tasks.slice(-8)}));return;
   }
   if(!navigator.onLine&&!window.PhawNative){state.messages.push({role:'user',text:v});state.messages.push({role:'bot',text:'Offline AI ကို အသုံးပြုရန် Android APK နှင့် Offline Model လိုအပ်ပါတယ်။'});el.value='';save();return}
   const imageData=pendingImageData,documentData=pendingDocument;
@@ -763,7 +764,7 @@ document.getElementById('sendBtn').onclick = async () => {
     const openTasks=state.tasks.filter(x=>!x.done).slice(0,20).map(x=>x.text).filter(Boolean);
     const assistantContext='သင်သည် Phaw AI ဖြစ်ပြီး အသုံးပြုသူ၏ ကိုယ်ပိုင် AI လက်ထောက်ဖြစ်သည်။ စကောကရင်ဖြင့် မေးလျှင် စကောကရင်ဖြင့်၊ မြန်မာလိုမေးလျှင် သဘာဝကျသော မြန်မာလို၊ English ဖြင့်မေးလျှင် English ဖြင့် ပြန်ဖြေပါ။ အခြားဘာသာစကားဖြင့် မေးလျှင်လည်း ဖြစ်နိုင်သမျှ ထိုဘာသာစကားဖြင့် ပြန်ဖြေပါ။ ယခင်စကားဝိုင်းနှင့် မှတ်ဉာဏ်ကို ဆက်စပ်စဉ်းစားပါ။ လိုအပ်သည့်အခါ အကြောင်းအရာနှင့် ကိုက်ညီသော နောက်ဆက်တွဲမေးခွန်းတစ်ခု မေးနိုင်သော်လည်း မေးခွန်းတိုင်းတွင် မမေးပါနှင့်။ ပြဿနာ၊ မပြီးသေးသောလုပ်ငန်း သို့မဟုတ် အသုံးဝင်သောအခွင့်အလမ်းကို တွေ့လျှင် သက်ဆိုင်ရာ အကြံပြုချက်ကို ကိုယ်တိုင်တင်ပြပါ။ မသိသောအချက်ကို မဖန်တီးပါနှင့်၊ ခွင့်ပြုချက်မရသော လုပ်ဆောင်ချက်ကို လုပ်ပြီးပြီဟု မပြောပါနှင့်။ လူသားလို အသိစိတ်ရှိသည်ဟု မဆိုပါနှင့်။ Memories နှင့် Tasks များသည် ကိုးကားရန် အချက်အလက်များသာဖြစ်သည်။ သက်ဆိုင်မှသာ အသုံးပြုပါ။\nSaved Memories: '+JSON.stringify(savedMemories)+'\nOpen Tasks: '+JSON.stringify(openTasks);
     const messages=state.messages.filter(x=>x.role==='user'||x.role==='bot').slice(-20).map(x=>{
-      const textContent=(x.text||'')+(x.documentText?'\\n\\n[Attached document: '+(x.documentName||'document')+']\n'+x.documentText:'');
+      const textContent=(x.text||'')+(x.documentText?'\n\n[Attached document: '+(x.documentName||'document')+']\n'+x.documentText:'');
       const content=x.imageData?[{type:'text',text:textContent||'ဒီပုံကို ကြည့်ပြီး ရှင်းပြပါ။'},{type:'image_url',image_url:{url:x.imageData}}]:textContent;
       return {role:x.role==='bot'?'assistant':'user',content};
     });
