@@ -155,6 +155,9 @@ jobs:
           account_start = html.index("function accountStateKey(sub){")
           account_end = html.index("\nfunction load(){", account_start)
           account_helpers = html[account_start:account_end]
+          explicit_start = html.index("function extractExplicitMemory(text){")
+          explicit_end = html.index("\nfunction retrieveRelevantMemories", explicit_start)
+          explicit_function = html[explicit_start:explicit_end]
           memory_start = html.index("function retrieveRelevantMemories(query,limit=18){")
           memory_end = html.index("\ndocument.getElementById('memorySearch')", memory_start)
           memory_function = html[memory_start:memory_end]
@@ -172,6 +175,7 @@ jobs:
               "Account switch isolates state": "switchGoogleAccountStorage(result.user.sub)" in html and "else state=structuredClone(initial)" in account_helpers,
               "Sign-out clears shared active state": "leaveGoogleAccountStorage();" in html and "localStorage.removeItem(ACTIVE_ACCOUNT_KEY)" in account_helpers,
               "Memory retrieval ranks keyword matches": "body.includes(t)" in memory_function and "retrieveRelevantMemories(v,18)" in html,
+              "Explicit memory capture is wired": "extractExplicitMemory(v)" in html and "state.memories.unshift" in html,
               "AI replies follow S'gaw Karen, Burmese and English": "စကောကရင်ဖြင့် မေးလျှင် စကောကရင်ဖြင့်" in html and "English ဖြင့်မေးလျှင် English" in html,
           }
           for name, ok in checks.items():
@@ -234,6 +238,13 @@ jobs:
             assert.ok(longText.text.includes('24,000'));
             console.log('PASS: TXT extraction, unsupported file rejection, 8MB limit, empty-file rejection and text truncation');
           })().catch(error=>{console.error(error);process.exitCode=1});
+          """)
+              out.write(explicit_function)
+              out.write("""
+          assert.equal(extractExplicitMemory('မှတ်ထားပါ: ငါ့ရည်မှန်းချက်က Phaw AI ကိုပြီးမြောက်ဖို့'), 'ငါ့ရည်မှန်းချက်က Phaw AI ကိုပြီးမြောက်ဖို့');
+          assert.equal(extractExplicitMemory('Please remember that I prefer concise answers'), 'I prefer concise answers');
+          assert.equal(extractExplicitMemory('I do not remember the exact date'), '');
+          console.log('PASS: explicit Burmese and English memory capture without accidental recall capture');
           """)
               out.write("let stateForMemoryTest;\n")
               out.write(memory_function.replace("state.memories", "stateForMemoryTest.memories"))
