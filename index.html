@@ -741,6 +741,8 @@ document.getElementById('sendBtn').onclick = async () => {
   const el=document.getElementById('chatInput'),btn=document.getElementById('sendBtn'),v=el.value.trim();
   if((!v&&!pendingImageData&&!pendingDocument.text)||btn.disabled||imageBusy)return;
   const deviceAction=v?detectDeviceCommand(v):null;
+  const explicitMemory=extractExplicitMemory(v);
+  if(explicitMemory&&!state.memories.some(m=>String(m.text||'').trim().toLowerCase()===explicitMemory.toLowerCase()))state.memories.unshift({text:explicitMemory,date:Date.now()});
   if(deviceAction&&window.PhawNative&&typeof window.PhawNative.performDeviceAction==='function'){
     state.messages.push({role:'user',text:v});el.value='';save();
     window.PhawNative.performDeviceAction(deviceAction.action,deviceAction.payload);return;
@@ -771,6 +773,7 @@ document.getElementById('sendBtn').onclick = async () => {
     if(!answer)throw new Error('AI အဖြေမရရှိပါ');
     let answerText=Array.isArray(answer)?answer.map(x=>x.text||'').join('\n'):String(answer);
     if(webSearchEnabled&&!imageData&&Array.isArray(data.phawSearchResults)&&data.phawSearchResults.length){answerText+='\n\nရင်းမြစ်များ:\n'+data.phawSearchResults.map((x,i)=>(i+1)+'. '+x.title+' — '+x.url).join('\n')}
+    if(explicitMemory)answerText+='\n\nမှတ်ဉာဏ်ထဲ သိမ်းထားပါပြီ။';
     state.messages.push({role:'bot',text:answerText});speakAnswer(answerText);
   }catch(error){state.messages.push({role:'bot',text:'ချိတ်ဆက်မှု အမှားဖြစ်နေပါတယ်။ '+error.message})}
   btn.disabled=false;btn.innerHTML='<svg viewBox="0 0 24 24"><path d="m4 4 17 8-17 8 3-8-3-8Z"/><path d="M7 12h14"/></svg>';save();
@@ -784,6 +787,11 @@ document.getElementById('chatInput').addEventListener(
   }
 );
 
+function extractExplicitMemory(text){
+ const source=String(text||'').trim();
+ const match=source.match(/(?:မှတ်ထား(?:ပေးပါ|ပါ)|မှတ်မိနေပါ|remember(?: this| that)?|save (?:this|that) to memory)\s*[:：,-]?\s*(.{3,500})$/i);
+ return match?match[1].trim():'';
+}
 function retrieveRelevantMemories(query,limit=18){
  const terms=String(query||'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>1);
  const scored=state.memories.map((m,index)=>{
