@@ -155,6 +155,9 @@ jobs:
           memory_start = html.index("function retrieveRelevantMemories(query,limit=18){")
           memory_end = html.index("\ndocument.getElementById('memorySearch')", memory_start)
           memory_function = html[memory_start:memory_end]
+          document_start = html.index("async function readDocumentFile(file){")
+          document_end = html.index("\ndocument.getElementById('documentInput')", document_start)
+          document_function = html[document_start:document_end]
           checks = {
               "Document input and trigger exist": 'id="documentInput"' in html and 'id="documentBtn"' in html,
               "Document picker click is wired": "getElementById('documentBtn').onclick=()=>document.getElementById('documentInput').click()" in html,
@@ -165,6 +168,7 @@ jobs:
               "Account switch isolates state": "switchGoogleAccountStorage(result.user.sub)" in html and "else state=structuredClone(initial)" in account_helpers,
               "Sign-out clears shared active state": "leaveGoogleAccountStorage();" in html and "localStorage.removeItem(ACTIVE_ACCOUNT_KEY)" in account_helpers,
               "Memory retrieval ranks keyword matches": "body.includes(t)" in memory_function and "retrieveRelevantMemories(v,18)" in html,
+              "AI replies follow S'gaw Karen, Burmese and English": "စကောကရင်ဖြင့် မေးလျှင် စကောကရင်ဖြင့်" in html and "English ဖြင့်မေးလျှင် English" in html,
           }
           for name, ok in checks.items():
               print(("PASS" if ok else "FAIL") + ": " + name)
@@ -204,6 +208,23 @@ jobs:
           switchGoogleAccountStorage('google-user-C');
           assert.equal(state.memories.length, 0, 'later accounts must not inherit the previous account data');
           console.log('PASS: account state migration, switching, restoration and sign-out isolation');
+          """)
+              out.write("async function extractPdfText(){ throw new Error('PDF parser test stub'); }\n")
+              out.write(document_function)
+              out.write("""
+          (async()=>{
+            const sample={name:'notes.txt',size:32,text:async()=> 'Memory note: မြန်မာစာ နှင့် စကောကရင်'};
+            const parsed=await readDocumentFile(sample);
+            assert.equal(parsed.name,'notes.txt');
+            assert.match(parsed.text,/စကောကရင်/);
+            await assert.rejects(()=>readDocumentFile({name:'payload.exe',size:10,text:async()=>'no'}),/PDF၊ TXT/);
+            await assert.rejects(()=>readDocumentFile({name:'large.txt',size:8*1024*1024+1,text:async()=>'no'}),/8MB/);
+            await assert.rejects(()=>readDocumentFile({name:'empty.txt',size:0,text:async()=>''}),/ဖတ်ရှုနိုင်သော စာသား/);
+            const longText=await readDocumentFile({name:'long.txt',size:25000,text:async()=>'x'.repeat(25000)});
+            assert.ok(longText.text.startsWith('x'.repeat(24000)));
+            assert.ok(longText.text.includes('24,000'));
+            console.log('PASS: TXT extraction, unsupported file rejection, 8MB limit, empty-file rejection and text truncation');
+          })().catch(error=>{console.error(error);process.exitCode=1});
           """)
               out.write("let stateForMemoryTest;\n")
               out.write(memory_function.replace("state.memories", "stateForMemoryTest.memories"))
