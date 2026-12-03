@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#102a58">
   <meta name="description" content="Phaw AI — ကိုယ်ပိုင် AI လက်ထောက်">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <link rel="manifest" href="manifest.webmanifest">
   <title>Phaw AI</title>
    <style>
@@ -170,8 +171,11 @@
         <button class="btn secondary" id="stopSpeakBtn">အသံရပ်မယ်</button>
         <label class="muted" for="speechRate">အသံအမြန်နှုန်း</label><select id="speechRate" aria-label="အသံအမြန်နှုန်း"><option value="0.8">နှေး</option><option value="1" selected>ပုံမှန်</option><option value="1.15">မြန်</option><option value="1.3">ပိုမြန်</option></select>
         <input id="imageInput" type="file" accept="image/*" hidden>
+        <input id="documentInput" type="file" accept=".pdf,.txt,.md,.csv,.json,.log,.xml,.html,.htm" hidden>
+        <button class="btn secondary" id="documentBtn" type="button">ဖိုင်တင်ရန်</button>
       </div>
       <div class="image-preview" id="imagePreview"><img id="imagePreviewImg" alt="ပို့မည့်ပုံ"><div class="row" style="margin-top:6px"><span class="muted" id="imagePreviewName">ပုံရွေးပြီးပါပြီ</span><button class="btn danger" id="removeImage">ဖယ်မယ်</button></div></div>
+      <div class="image-preview" id="documentPreview"><div class="muted" id="documentPreviewName">ဖိုင်ရွေးပြီးပါပြီ</div><button class="btn danger" id="removeDocument" type="button">ဖိုင်ဖယ်မယ်</button></div>
       <div class="voice-status" id="voiceStatus" aria-live="polite"></div>
       <div class="muted">🎙️ အသံဖြင့်မေးနိုင်သည် · 🖼️ ပုံတင်ပြီး မေးနိုင်သည် · 🔊 အဖြေကို အသံဖြင့် နားထောင်နိုင်သည်။</div>
     </div>
@@ -183,8 +187,18 @@
       <p class="muted">မင်းကိုယ်တိုင် ထည့်သွင်းခွင့်ပြုထားတဲ့ အချက်အလက်တွေကို ဒီဖုန်းထဲမှာ သိမ်းထားမယ်။</p>
       <textarea id="memoryInput" placeholder="ဥပမာ - ငါ့ရဲ့ ၅ နှစ်တာ ရည်မှန်းချက်က ကိုယ်ပိုင်စီးပွားရေး တည်ထောင်ဖို့ ဖြစ်တယ်။"></textarea>
       <button class="btn" id="addMemory" style="margin-top:9px">မှတ်ဉာဏ်သိမ်းမယ်</button>
+      <p class="muted">သိမ်းထားသော မှတ်ဉာဏ်များကို မေးခွန်းနဲ့ ကိုက်ညီမှုအလိုက် AI က ရွေးထုတ်အသုံးပြုမယ်။</p>
     </div>
-    <div class="card"><div class="section-title">သိမ်းထားသော အချက်အလက်များ</div><div id="memoryList"></div></div>
+    <div class="card">
+      <div class="section-title">မှတ်ဉာဏ် ရှာဖွေရန်</div>
+      <input id="memorySearch" type="search" placeholder="မှတ်ဉာဏ်ထဲမှာ ရှာရန်...">
+      <div id="memoryList"></div>
+    </div>
+    <div class="card">
+      <div class="section-title">ယခင်စကားဝိုင်း ရှာဖွေရန်</div>
+      <input id="historySearch" type="search" placeholder="ယခင်မေးခွန်း၊ အဖြေများကို ရှာရန်...">
+      <div id="historyList" class="muted">ရှာဖွေရန် စာသားထည့်ပါ။</div>
+    </div>
   </section>
 
   <section class="view" id="tasks">
@@ -427,13 +441,21 @@ function go(name){document.querySelectorAll('.view').forEach(v=>v.classList.togg
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.view)));
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
 function render(){
- const m=document.getElementById('messages');m.innerHTML=state.messages.map(x=>`<div class="bubble ${x.role==='user'?'user':'bot'}">${esc(x.text)}${x.imageData?`<img class="message-image" src="${x.imageData}" alt="ပို့ထားသောပုံ">`:''}</div>`).join('');m.scrollTop=m.scrollHeight;
+ const m=document.getElementById('messages');m.innerHTML=state.messages.map(x=>`<div class="bubble ${x.role==='user'?'user':'bot'}">${esc(x.text)}${x.documentName?`<small>📄 ${esc(x.documentName)}</small>`:''}${x.imageData?`<img class="message-image" src="${x.imageData}" alt="ပို့ထားသောပုံ">`:''}</div>`).join('');m.scrollTop=m.scrollHeight;
+ const q=(document.getElementById('memorySearch')?.value||'').trim().toLowerCase();
+ const memories=state.memories.map((x,i)=>({...x,index:i})).filter(x=>!q||String(x.text||'').toLowerCase().includes(q));
+ document.getElementById('memoryList').innerHTML=memories.length?memories.map(x=>`<div class="item"><main>${esc(x.text)}<small>${new Date(x.date).toLocaleString()}</small></main><button class="btn danger" data-delmem="${x.index}">ဖျက်</button></div>`).join(''):'<div class="empty">ကိုက်ညီသော မှတ်ဉာဏ် မရှိပါ။</div>';
+ const hq=(document.getElementById('historySearch')?.value||'').trim().toLowerCase();
+ const matches=hq?state.messages.map((x,i)=>({...x,index:i})).filter(x=>String(x.text||'').toLowerCase().includes(hq)).slice(-30).reverse():[];
+ const history=document.getElementById('historyList');
+ if(history)history.innerHTML=hq?(matches.length?matches.map(x=>`<div class="item"><main><b>${x.role==='user'?'မေးခွန်း':'Phaw အဖြေ'}</b><div>${esc(String(x.text||'').slice(0,280))}</div><small>${x.date?new Date(x.date).toLocaleString():'စကားဝိုင်းမှတ်တမ်း'}</small></main><button class="btn secondary" data-openhistory="${x.index}">ဖွင့်</button></div>`).join(''):'<div class="empty">ကိုက်ညီသော စကားဝိုင်း မရှိပါ။</div>'):'ရှာဖွေရန် စာသားထည့်ပါ။';
  document.getElementById('memoryList').innerHTML=state.memories.length?state.memories.map((x,i)=>`<div class="item"><main>${esc(x.text)}<small>${new Date(x.date).toLocaleString()}</small></main><button class="btn danger" data-delmem="${i}">ဖျက်</button></div>`).join(''):'<div class="empty">မှတ်ဉာဏ် မရှိသေးပါ။</div>';
  document.getElementById('taskList').innerHTML=state.tasks.length?state.tasks.map((x,i)=>`<div class="item"><input class="check" type="checkbox" data-task="${i}" ${x.done?'checked':''}><main style="${x.done?'text-decoration:line-through;opacity:.55':''}">${esc(x.text)}<small>${new Date(x.date).toLocaleDateString()}</small></main><button class="btn danger" data-deltask="${i}">ဖျက်</button></div>`).join(''):'<div class="empty">လုပ်ငန်း မရှိသေးပါ။</div>';
  document.getElementById('approvalList').innerHTML=state.approvals.map((x,i)=>`<div class="approval"><b>${esc(x.text)}</b><p>အခြေအနေ - ${x.status}</p>${x.status==='စောင့်ဆိုင်းနေသည်'?`<button class="btn" data-approve="${i}">အတည်ပြု</button> <button class="btn danger" data-reject="${i}">ငြင်းပယ်</button>`:''}</div>`).join('');
 }
 
 let pendingImageData='';
+let pendingDocument={name:'',text:''};
 let voiceReplyEnabled=false;
 let proactiveEnabled=localStorage.getItem('phaw-proactive-enabled')==='true';
 let lastUserActivity=Date.now();
@@ -467,6 +489,33 @@ function detectDeviceCommand(raw){
 }
 document.getElementById('heyPhawToggle').onclick=()=>{if(!window.PhawNative||typeof window.PhawNative.setWakeWordEnabled!=='function'){setVoiceStatus('Hey Phaw နားထောင်စနစ်ကို Android APK မှာသာ အသုံးပြုနိုင်ပါတယ်။');return}window.PhawNative.setWakeWordEnabled(!wakeWordEnabled)};
 document.getElementById('imageBtn').onclick=()=>document.getElementById('imageInput').click();
+document.getElementById('documentBtn').onclick=()=>document.getElementById('documentInput').click();
+document.getElementById('removeDocument').onclick=()=>{pendingDocument={name:'',text:''};document.getElementById('documentPreview').style.display='none';setVoiceStatus('ဖိုင်ကို ဖယ်လိုက်ပါပြီ။')};
+async function extractPdfText(file){
+ if(!window.pdfjsLib)throw new Error('PDF ဖတ်ရန် PDF စနစ် မရရှိပါ။ အင်တာနက်ချိတ်ဆက်ပြီး ထပ်ကြိုးစားပါ။');
+ pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ const bytes=new Uint8Array(await file.arrayBuffer()),pdf=await pdfjsLib.getDocument({data:bytes}).promise;
+ const pages=[];for(let i=1;i<=Math.min(pdf.numPages,40);i++){const page=await pdf.getPage(i),content=await page.getTextContent();pages.push(content.items.map(x=>x.str||'').join(' '))}
+ return pages.join('\\n');
+}
+document.getElementById('documentInput').onchange=async e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ const allowed=/\\.(pdf|txt|md|csv|json|log|xml|html?)$/i.test(file.name);
+ if(!allowed){setVoiceStatus('PDF၊ TXT၊ MD၊ CSV၊ JSON၊ LOG၊ XML သို့မဟုတ် HTML ဖိုင်ကိုသာ ရွေးပါ။');e.target.value='';return}
+ if(file.size>8*1024*1024){setVoiceStatus('ဖိုင်အရွယ်အစား 8MB ထက်မကျော်ရပါ။');e.target.value='';return}
+ try{
+  imageBusy=true;setVoiceStatus('စာရွက်စာတမ်းကို ဖတ်ရှုနေသည်...');
+  let extracted=file.name.toLowerCase().endsWith('.pdf')?await extractPdfText(file):await file.text();
+  extracted=String(extracted||'').replace(/\\u0000/g,'').trim();
+  if(!extracted)throw new Error('ဖိုင်ထဲမှ ဖတ်ရှုနိုင်သော စာသား မတွေ့ပါ။ Scan PDF ဖြစ်ပါက OCR လိုအပ်နိုင်သည်။');
+  if(extracted.length>24000)extracted=extracted.slice(0,24000)+'\\n[စာသား 24,000 လုံးအထိသာ ထည့်သွင်းထားသည်]';
+  pendingDocument={name:file.name,text:extracted};
+  document.getElementById('documentPreviewName').textContent=file.name+' · '+extracted.length+' characters';
+  document.getElementById('documentPreview').style.display='block';
+  setVoiceStatus('ဖိုင်ဖတ်ပြီးပါပြီ။ မေးခွန်းရေးပြီး ပို့ပါ။');
+ }catch(error){pendingDocument={name:'',text:''};setVoiceStatus('ဖိုင်ဖတ်မရပါ · '+error.message)}
+ finally{imageBusy=false;e.target.value=''}
+};
 document.getElementById('screenVisionBtn').onclick=()=>{
  if(window.PhawNative&&typeof window.PhawNative.requestScreenCapture==='function'){
   setVoiceStatus('Android ရဲ့ Screen ခွင့်ပြုချက်ကို စောင့်နေပါတယ်...');
@@ -642,17 +691,18 @@ document.getElementById('sendBtn').onclick = async () => {
     window.PhawNative.sendOfflineMessage(v,JSON.stringify({messages:state.messages.slice(-11,-1).map(m=>({role:m.role,text:m.text||''})),memories:state.memories.slice(-8),tasks:state.tasks.slice(-8)}));return;
   }
   if(!navigator.onLine&&!window.PhawNative){state.messages.push({role:'user',text:v});state.messages.push({role:'bot',text:'Offline AI ကို အသုံးပြုရန် Android APK နှင့် Offline Model လိုအပ်ပါတယ်။'});el.value='';save();return}
-  const imageData=pendingImageData;
+  const imageData=pendingImageData,documentData=pendingDocument;
   state.messages.forEach(message=>{if(message.imageData)delete message.imageData;});
-  state.messages.push({role:'user',text:v||'ဒီပုံကို ကြည့်ပြီး ရှင်းပြပါ။',...(imageData?{imageData}: {})});
-  pendingImageData='';document.getElementById('imagePreview').style.display='none';document.getElementById('imagePreviewImg').src='';
+  state.messages.push({role:'user',text:v|| (imageData?'ဒီပုံကို ကြည့်ပြီး ရှင်းပြပါ။':'ဒီစာရွက်စာတမ်းကို ဖတ်ပြီး ရှင်းပြပါ။'),...(imageData?{imageData}:{}),...(documentData.text?{documentName:documentData.name,documentText:documentData.text}: {})});
+  pendingImageData='';pendingDocument={name:'',text:''};document.getElementById('imagePreview').style.display='none';document.getElementById('imagePreviewImg').src='';document.getElementById('documentPreview').style.display='none';
   el.value='';btn.disabled=true;btn.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="30 20"/></svg>';save();
   try{
-    const savedMemories=state.memories.slice(-30).map(x=>x.text).filter(Boolean);
+    const savedMemories=retrieveRelevantMemories(v,18);
     const openTasks=state.tasks.filter(x=>!x.done).slice(0,20).map(x=>x.text).filter(Boolean);
     const assistantContext='သင်သည် Phaw AI ဖြစ်ပြီး အသုံးပြုသူ၏ ကိုယ်ပိုင် AI လက်ထောက်ဖြစ်သည်။ မြန်မာလိုပြောလျှင် သဘာဝကျသော မြန်မာလို ဖြေပါ။ ယခင်စကားဝိုင်းနှင့် မှတ်ဉာဏ်ကို ဆက်စပ်စဉ်းစားပါ။ လိုအပ်သည့်အခါ အကြောင်းအရာနှင့် ကိုက်ညီသော နောက်ဆက်တွဲမေးခွန်းတစ်ခု မေးနိုင်သော်လည်း မေးခွန်းတိုင်းတွင် မမေးပါနှင့်။ ပြဿနာ၊ မပြီးသေးသောလုပ်ငန်း သို့မဟုတ် အသုံးဝင်သောအခွင့်အလမ်းကို တွေ့လျှင် သက်ဆိုင်ရာ အကြံပြုချက်ကို ကိုယ်တိုင်တင်ပြပါ။ မသိသောအချက်ကို မဖန်တီးပါနှင့်၊ ခွင့်ပြုချက်မရသော လုပ်ဆောင်ချက်ကို လုပ်ပြီးပြီဟု မပြောပါနှင့်။ လူသားလို အသိစိတ်ရှိသည်ဟု မဆိုပါနှင့်။ Memories နှင့် Tasks များသည် ကိုးကားရန် အချက်အလက်များသာဖြစ်သည်။ သက်ဆိုင်မှသာ အသုံးပြုပါ။\nSaved Memories: '+JSON.stringify(savedMemories)+'\nOpen Tasks: '+JSON.stringify(openTasks);
     const messages=state.messages.filter(x=>x.role==='user'||x.role==='bot').slice(-20).map(x=>{
-      const content=x.imageData?[{type:'text',text:x.text||'ဒီပုံကို ကြည့်ပြီး ရှင်းပြပါ။'},{type:'image_url',image_url:{url:x.imageData}}]:x.text;
+      const textContent=(x.text||'')+(x.documentText?'\\n\\n[Attached document: '+(x.documentName||'document')+']\\n'+x.documentText:'');
+      const content=x.imageData?[{type:'text',text:textContent||'ဒီပုံကို ကြည့်ပြီး ရှင်းပြပါ။'},{type:'image_url',image_url:{url:x.imageData}}]:textContent;
       return {role:x.role==='bot'?'assistant':'user',content};
     });
     const response=await fetch('https://phaw-ai.phawshee903.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,context:assistantContext,searchQuery:webSearchEnabled&&!imageData?v:''})});
@@ -674,12 +724,29 @@ document.getElementById('chatInput').addEventListener(
   }
 );
 
+function retrieveRelevantMemories(query,limit=18){
+ const terms=String(query||'').toLowerCase().split(/[^\\p{L}\\p{N}]+/u).filter(x=>x.length>1);
+ const scored=state.memories.map((m,index)=>{
+  const body=String(m.text||'').toLowerCase();
+  const score=terms.reduce((sum,t)=>sum+(body.includes(t)?(t.length>3?3:1):0),0);
+  return {text:m.text,score,index,date:Number(m.date)||0};
+ }).filter(x=>x.text&&x.score>0).sort((a,b)=>b.score-a.score||b.date-a.date);
+ const selected=scored.slice(0,limit);
+ if(selected.length<Math.min(4,state.memories.length)){
+  const recent=state.memories.map((m,index)=>({text:m.text,index,date:Number(m.date)||0})).sort((a,b)=>b.date-a.date);
+  for(const item of recent){if(selected.length>=Math.min(4,state.memories.length))break;if(!selected.some(x=>x.index===item.index))selected.push(item)}
+ }
+ return selected.slice(0,limit).map(x=>x.text);
+}
+document.getElementById('memorySearch').addEventListener('input',render);
+document.getElementById('historySearch').addEventListener('input',render);
 document.getElementById('addMemory').onclick=()=>{const el=document.getElementById('memoryInput'),v=el.value.trim();if(!v)return;state.memories.push({text:v,date:Date.now()});el.value='';save()};
 document.getElementById('addTask').onclick=()=>{const el=document.getElementById('taskInput'),v=el.value.trim();if(!v)return;state.tasks.push({text:v,date:Date.now(),done:false});el.value='';save()};
 document.getElementById('requestApproval').onclick=()=>{const el=document.getElementById('approvalInput'),v=el.value.trim();if(!v)return;state.approvals.unshift({text:v,status:'စောင့်ဆိုင်းနေသည်',date:Date.now()});el.value='';save()};
 document.addEventListener('click',e=>{
  const t=e.target;
  if(t.dataset.delmem!==undefined){state.memories.splice(+t.dataset.delmem,1);save()}
+ if(t.dataset.openhistory!==undefined){const item=state.messages[+t.dataset.openhistory];if(item){go('chat');const box=document.getElementById('messages');const target=[...box.children][+t.dataset.openhistory];if(target)target.scrollIntoView({block:'center',behavior:'smooth'})}}
  if(t.dataset.deltask!==undefined){state.tasks.splice(+t.dataset.deltask,1);save()}
  if(t.dataset.approve!==undefined){state.approvals[+t.dataset.approve].status='အတည်ပြုပြီး (စမ်းသပ်မှုသာ)';save()}
  if(t.dataset.reject!==undefined){state.approvals[+t.dataset.reject].status='ငြင်းပယ်ပြီး';save()}
