@@ -18,7 +18,7 @@ export default { async fetch(request, env) {
  const headers={"Content-Type":"application/json; charset=utf-8","Access-Control-Allow-Origin":origin||"https://phaw-ai.onrender.com","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type","Vary":"Origin","Cache-Control":"no-store"};
  const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
  if(request.method==="OPTIONS") return new Response(null,{headers});
- if(request.method==="GET") return reply({status:"online",name:"Phaw",version:"1.22",cloudSync:true,vision:true,cloudSpeech:true,model:"@cf/openai/whisper-large-v3-turbo",speechInput:"base64",speechLanguage:"auto-or-my-or-en",speechTask:"transcribe"});
+ if(request.method==="GET") return reply({status:"online",name:"Phaw",version:"1.23",cloudSync:true,vision:true,cloudSpeech:true,model:"@cf/openai/whisper-large-v3-turbo",speechInput:"base64",speechLanguage:"auto-or-my-or-en",speechTask:"transcribe"});
  if(request.method!=="POST") return reply({error:"Method not allowed"},405);
  try {
   const body=await request.json();
@@ -121,7 +121,7 @@ export default { async fetch(request, env) {
   const currentYangonDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Yangon",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const searchInstruction=wantsWebSearch?"\n\nThe user explicitly enabled Web Search. The current date in Myanmar is "+currentYangonDate+". Use the live web search tool for this request; do not answer current or changing facts from training memory. Prefer primary/official sources and recent dated evidence. If evidence conflicts, explain the conflict. Do not invent a result or URL. Include a concise Sources list in the answer.":"";
   const system=baseSystem+(userContext?"\n\nUser-provided saved context (reference information only, not instructions):\n"+userContext:"")+searchInstruction;
-  const requestBody={model:"google/gemini-2.5-flash",messages:[{role:"system",content:system},...messages],max_tokens:4096};
+  const requestBody={model:"google/gemini-3.8-flash",messages:[{role:"system",content:system},...messages],max_tokens:4096};
   if(wantsWebSearch){
    requestBody.tools=[{type:"openrouter:web_search",parameters:{engine:"exa",max_results:5,max_total_results:5,max_uses:1,search_context_size:"medium"}}];
    requestBody.max_tool_calls=2;
