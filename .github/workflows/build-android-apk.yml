@@ -213,9 +213,9 @@ jobs:
             {text:'မြန်မာစာ လေ့လာနေသည်', date:2},
             {text:'စကောကရင် ဘာသာစကားကို နားလည်ရန်', date:3}
           ]};
-          assert.match(retrieveRelevantMemories('cedar'), /cedar wood/);
-          assert.match(retrieveRelevantMemories('မြန်မာစာ'), /မြန်မာစာ/);
-          assert.match(retrieveRelevantMemories('စကောကရင်'), /စကောကရင်/);
+          assert.ok(retrieveRelevantMemories('cedar').some(x=>x.includes('cedar wood')));
+          assert.ok(retrieveRelevantMemories('မြန်မာစာ').some(x=>x.includes('မြန်မာစာ')));
+          assert.ok(retrieveRelevantMemories('စကောကရင်').some(x=>x.includes('စကောကရင်')));
           console.log('PASS: English, Burmese and S’gaw Karen memory keyword retrieval');
           """)
           PY
