@@ -188,9 +188,9 @@ jobs:
           """)
               out.write(account_helpers)
               out.write("""
-          state.memories.push({text:'Alice private memory'});
           switchGoogleAccountStorage('google-user-A');
           assert.equal(state.memories.length, 1, 'first account should adopt existing local memories once');
+          state.memories.push({text:'Alice private memory'});
           state.memories.push({text:'Alice second memory'});
           persistStateSnapshot();
           switchGoogleAccountStorage('google-user-B');
