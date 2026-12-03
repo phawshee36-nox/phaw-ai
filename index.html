@@ -789,7 +789,7 @@ document.getElementById('chatInput').addEventListener(
 
 function extractExplicitMemory(text){
  const source=String(text||'').trim();
- const match=source.match(/(?:မှတ်ထား(?:ပေးပါ|ပါ)|မှတ်မိနေပါ|remember(?: this| that)?|save (?:this|that) to memory)\s*[:：,-]?\s*(.{3,500})$/i);
+ const match=source.match(/^(?:please\\s+)?(?:မှတ်ထား(?:ပေးပါ|ပါ)|မှတ်မိနေပါ|remember(?: this| that)?|save (?:this|that) to memory)\\s*[:：,-]?\\s*(.{3,500})$/i);
  return match?match[1].trim():'';
 }
 function retrieveRelevantMemories(query,limit=18){
