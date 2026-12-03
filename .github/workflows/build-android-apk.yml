@@ -115,7 +115,8 @@ jobs:
           assert.equal(response.status,200,JSON.stringify(result));
           assert.equal(result.text,"မင်္ဂလာပါ");
           assert.equal(captured.model,"@cf/openai/whisper-large-v3-turbo");
-          assert.ok(captured.input.audio instanceof Uint8Array,"Whisper audio must be passed as Uint8Array binary");
+          assert.equal(typeof captured.input.audio,"string","Whisper Worker contract expects base64 audio string");
+          assert.equal(captured.input.audio,audio,"Whisper audio base64 must be passed unchanged");
           assert.equal(captured.input.language,"my");
           assert.match(captured.input.initial_prompt,/Burmese script/);
           const bad = await worker.fetch(new Request("https://worker.test/", {method:"POST",headers,body:JSON.stringify({action:"speech:transcribe",audio:"not-base64"})}),env,{});
