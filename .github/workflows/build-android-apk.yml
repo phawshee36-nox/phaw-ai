@@ -151,6 +151,7 @@ jobs:
       - name: Test account-isolated memory and document context
         run: |
           python3 - <<'PY'
+          import json
           html = open("index.html", encoding="utf-8").read()
           account_start = html.index("function accountStateKey(sub){")
           account_end = html.index("\nfunction load(){", account_start)
@@ -253,7 +254,7 @@ jobs:
           """)
               out.write("let stateForMemoryTest;\n")
               out.write(memory_function.replace("state.memories", "stateForMemoryTest.memories"))
-              out.write(upload_ui)
+              out.write("const upload_ui = "+json.dumps(upload_ui)+";\n")
               out.write("""
           const vm = require('node:vm');
           const uploadElements = new Map();
