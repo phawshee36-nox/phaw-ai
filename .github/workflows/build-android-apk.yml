@@ -256,25 +256,25 @@ jobs:
           print("Android manifest identity and core permissions validated.")
           PY
 
-    - name: Validate Android launcher icon resources
-      run: |
-        python3 - <<'PY'
-        import xml.etree.ElementTree as ET
-        from pathlib import Path
-        adaptive = ET.parse("android-app/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml").getroot()
-        assert adaptive.tag == "adaptive-icon"
-        assert adaptive.find("background") is not None and adaptive.find("foreground") is not None
-        for path in ("android-app/app/src/main/res/drawable/phaw_icon_background.xml",
-                     "android-app/app/src/main/res/drawable/phaw_icon_foreground.xml",
-                     "android-app/app/src/main/res/mipmap/ic_launcher.xml"):
-            ET.parse(path)
-        manifest = ET.parse("android-app/app/src/main/AndroidManifest.xml").getroot()
-        app = manifest.find("application")
-        ns = "{http://schemas.android.com/apk/res/android}"
-        assert app.attrib.get(ns+"icon") == "@mipmap/ic_launcher"
-        assert app.attrib.get(ns+"roundIcon") == "@mipmap/ic_launcher"
-        print("Karen flag-inspired adaptive and legacy launcher icon resources validated.")
-        PY
+      - name: Validate Android launcher icon resources
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          adaptive = ET.parse("android-app/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml").getroot()
+          assert adaptive.tag == "adaptive-icon"
+          assert adaptive.find("background") is not None and adaptive.find("foreground") is not None
+          for path in ("android-app/app/src/main/res/drawable/phaw_icon_background.xml",
+                       "android-app/app/src/main/res/drawable/phaw_icon_foreground.xml",
+                       "android-app/app/src/main/res/mipmap/ic_launcher.xml"):
+              ET.parse(path)
+          manifest = ET.parse("android-app/app/src/main/AndroidManifest.xml").getroot()
+          app = manifest.find("application")
+          ns = "{http://schemas.android.com/apk/res/android}"
+          assert app.attrib.get(ns+"icon") == "@mipmap/ic_launcher"
+          assert app.attrib.get(ns+"roundIcon") == "@mipmap/ic_launcher"
+          print("Karen flag-inspired adaptive and legacy launcher icon resources validated.")
+          PY
 
       - name: Validate Burmese TTS diagnostics
         run: |
