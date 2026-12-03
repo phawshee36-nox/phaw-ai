@@ -253,6 +253,7 @@ jobs:
           """)
               out.write("let stateForMemoryTest;\n")
               out.write(memory_function.replace("state.memories", "stateForMemoryTest.memories"))
+              out.write(upload_ui)
               out.write("""
           const vm = require('node:vm');
           const uploadElements = new Map();
