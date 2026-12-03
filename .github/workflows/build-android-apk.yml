@@ -165,6 +165,7 @@ jobs:
               "Document text is passed to AI context": "x.documentText" in html and "[Attached document:" in html,
               "Document context is size bounded": "extracted.slice(0,24000)" in html,
               "App saves account-scoped snapshots": "if(activeGoogleSub)localStorage.setItem(accountStateKey(activeGoogleSub),snapshot)" in html,
+              "Manual sync keys are account-scoped": "function accountSyncKey(sub)" in html and "localStorage.setItem(accountSyncKey(activeGoogleSub),syncKey||'')" in html,
               "Account switch isolates state": "switchGoogleAccountStorage(result.user.sub)" in html and "else state=structuredClone(initial)" in account_helpers,
               "Sign-out clears shared active state": "leaveGoogleAccountStorage();" in html and "localStorage.removeItem(ACTIVE_ACCOUNT_KEY)" in account_helpers,
               "Memory retrieval ranks keyword matches": "body.includes(t)" in memory_function and "retrieveRelevantMemories(v,18)" in html,
@@ -180,6 +181,7 @@ jobs:
           const ACTIVE_ACCOUNT_KEY = 'phaw-active-google-sub-v1';
           const ACCOUNT_MIGRATION_KEY = 'phaw-account-storage-migrated-v1';
           let activeGoogleSub = '';
+          let syncKey = 'legacy-sync-key';
           const initial = {messages:[], memories:[], tasks:[], approvals:[]};
           let state = {messages:[{text:'legacy'}], memories:[{text:'legacy memory'}], tasks:[], approvals:[]};
           const data = new Map();
@@ -193,15 +195,19 @@ jobs:
               out.write(account_helpers)
               out.write("""
           switchGoogleAccountStorage('google-user-A');
+          assert.equal(syncKey, 'legacy-sync-key', 'first account should adopt the existing sync key once');
           assert.equal(state.memories.length, 1, 'first account should adopt existing local memories once');
           state.memories.push({text:'Alice private memory'});
           state.memories.push({text:'Alice second memory'});
           persistStateSnapshot();
           switchGoogleAccountStorage('google-user-B');
+          assert.equal(syncKey, '', 'second account must not inherit the first account sync key');
           assert.equal(state.memories.length, 0, 'second account must start empty');
           state.memories.push({text:'Bob private memory'});
+          syncKey='bob-sync-key';
           persistStateSnapshot();
           switchGoogleAccountStorage('google-user-A');
+          assert.equal(syncKey, 'legacy-sync-key', 'returning to first account restores only its sync key');
           assert.deepEqual(state.memories.map(x=>x.text), ['legacy memory','Alice private memory','Alice second memory']);
           leaveGoogleAccountStorage();
           assert.equal(state.memories.length, 0, 'sign-out must clear the active in-memory state');
