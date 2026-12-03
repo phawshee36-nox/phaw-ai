@@ -40,7 +40,7 @@ jobs:
           response="$(curl -fsS https://phaw-ai.phawshee903.workers.dev/)"
           echo "$response"
           echo "$response" | grep -q '"status":"online"'
-          echo "$response" | grep -q '"version":"1.22"'
+          echo "$response" | grep -q '"version":"1.23"'
 
       - name: Smoke-test Cloud Sync and Burmese speech endpoint
         run: |
@@ -161,7 +161,7 @@ jobs:
           assert all(checks.values()), "Web search validation failed"
           PY
 
-      - name: Validate Whisper audio byte-array schema
+      - name: Validate Whisper base64 audio schema
         run: |
           python3 - <<'PY'
           worker = open("cloudflare/worker.js", encoding="utf-8").read()
