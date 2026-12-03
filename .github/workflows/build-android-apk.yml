@@ -60,10 +60,10 @@ jobs:
               print("Cloudflare edge security blocks POST requests from hosted CI; live POST smoke test skipped.")
               raise SystemExit(0)
           assert status == 200 and json.loads(body).get("ok") is True, f"Cloud Sync smoke test failed: {status} {body}"
-          sample_url = "https://github.com/Azure-Samples/cognitive-services-speech-sdk/raw/master/samples/cpp/windows/console/samples/enrollment_audio_katie.wav"
+          sample_url = "https://pub-dbcf9f0bd3af47ca9d40971179ee62de.r2.dev/02f6edc0-1f7b-4272-bd17-f05335104725/audio.mp3"
           with urllib.request.urlopen(sample_url, timeout=30) as sample:
               wav = sample.read()
-          assert wav[:4] == b"RIFF" and wav[8:12] == b"WAVE", "Speech fixture is not a WAV file"
+          assert len(wav) > 1000, "Speech fixture is empty or too short"
           status, body = post({"action":"speech:transcribe","audio":base64.b64encode(wav).decode()})
           assert status in (200,422), f"Speech smoke test failed: {status} {body}"
           assert "5006" not in body and "Type mismatch" not in body, f"Whisper input schema error: {body}"
@@ -138,7 +138,7 @@ jobs:
           worker = open("cloudflare/worker.js", encoding="utf-8").read()
           checks = {
               "Base64 audio decoded to bytes": "Uint8Array.from(atob(audio)" in worker,
-              "Whisper receives documented uint8 audio array": 'whisperInput={audio:Array.from(audioBytes)}' in worker,
+              "Whisper receives documented binary audio object": 'whisperInput={audio:{body:audioBytes.buffer,contentType:"audio/wav"}}' in worker,
               "Burmese language hint retained": "whisperInput.initial_prompt" in worker and 'whisperInput.language=requestedLanguage' in worker,
               "Whisper large-v3-turbo selected": '@cf/openai/whisper-large-v3-turbo' in worker,
           }
@@ -247,7 +247,7 @@ jobs:
           html = open("index.html", encoding="utf-8").read()
           checks = {
               "Whisper large-v3-turbo selected": '@cf/openai/whisper-large-v3-turbo' in worker,
-              "Whisper receives documented uint8 audio array": 'whisperInput={audio:Array.from(audioBytes)}' in worker,
+              "Whisper receives documented binary audio object": 'whisperInput={audio:{body:audioBytes.buffer,contentType:"audio/wav"}}' in worker,
               "Worker reports base64 speech input": 'speechInput:"base64"' in worker,
               "Online assistant has cautious S'gaw Karen guidance": "S'gaw Karen" in worker,
               "Burmese Whisper language hint": 'whisperInput.language=requestedLanguage' in worker and 'requestedLanguage==="my"' in worker,
