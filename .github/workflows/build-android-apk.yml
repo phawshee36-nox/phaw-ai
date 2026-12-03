@@ -137,7 +137,7 @@ jobs:
           worker = open("cloudflare/worker.js", encoding="utf-8").read()
           checks = {
               "Base64 audio decoded to bytes": "Uint8Array.from(atob(audio)" in worker,
-              "Whisper receives documented uint8 audio array": 'whisperInput={audio:audioBytes,task:"transcribe"}' in worker,
+              "Whisper receives documented uint8 audio array": 'whisperInput={audio:{body:audioBytes.buffer,contentType:"audio/wav"},task:"transcribe"}' in worker,
               "Burmese language hint retained": "whisperInput.initial_prompt" in worker and 'whisperInput.language=requestedLanguage' in worker,
               "Whisper large-v3-turbo selected": '@cf/openai/whisper-large-v3-turbo' in worker,
           }
@@ -246,7 +246,7 @@ jobs:
           html = open("index.html", encoding="utf-8").read()
           checks = {
               "Whisper large-v3-turbo selected": '@cf/openai/whisper-large-v3-turbo' in worker,
-              "Whisper receives documented uint8 audio array": 'whisperInput={audio:audioBytes,task:"transcribe"}' in worker,
+              "Whisper receives documented uint8 audio array": 'whisperInput={audio:{body:audioBytes.buffer,contentType:"audio/wav"},task:"transcribe"}' in worker,
               "Worker reports base64 speech input": 'speechInput:"base64"' in worker,
               "Online assistant has cautious S'gaw Karen guidance": "S'gaw Karen" in worker,
               "Burmese Whisper language hint": 'whisperInput.language=requestedLanguage' in worker and 'requestedLanguage==="my"' in worker,
