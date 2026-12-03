@@ -262,6 +262,7 @@ const legacyDemoReply='မင်္ဂလာပါရှင်။ Phaw က က�
 const initial={messages:[],memories:[],tasks:[],approvals:[]};
 let state=load();
 function accountStateKey(sub){return KEY+':account:'+String(sub)}
+function accountSyncKey(sub){return 'phaw-ai-sync-key:'+String(sub||'guest')}
 function persistStateSnapshot(){
  const snapshot=JSON.stringify(state);
  localStorage.setItem(KEY,snapshot);
@@ -273,9 +274,11 @@ function switchGoogleAccountStorage(sub){
  const currentSnapshot=JSON.stringify(state);
  if(activeGoogleSub){
   localStorage.setItem(accountStateKey(activeGoogleSub),currentSnapshot);
+  localStorage.setItem(accountSyncKey(activeGoogleSub),syncKey||'');
  }else if(!localStorage.getItem(ACCOUNT_MIGRATION_KEY)){
-  // First Google sign-in adopts existing local data once; later accounts start isolated.
+  // First Google sign-in adopts existing local data and sync key once; later accounts start isolated.
   localStorage.setItem(accountStateKey(next),currentSnapshot);
+  localStorage.setItem(accountSyncKey(next),syncKey||'');
   localStorage.setItem(ACCOUNT_MIGRATION_KEY,'1');
  }
  const stored=localStorage.getItem(accountStateKey(next));
@@ -287,15 +290,21 @@ function switchGoogleAccountStorage(sub){
   }catch(error){state=structuredClone(initial)}
  }else state=structuredClone(initial);
  activeGoogleSub=next;
+ syncKey=localStorage.getItem(accountSyncKey(next))||'';
  localStorage.setItem(ACTIVE_ACCOUNT_KEY,next);
  persistStateSnapshot();
  render();
 }
 function leaveGoogleAccountStorage(){
- if(activeGoogleSub)localStorage.setItem(accountStateKey(activeGoogleSub),JSON.stringify(state));
+ if(activeGoogleSub){
+  localStorage.setItem(accountStateKey(activeGoogleSub),JSON.stringify(state));
+  localStorage.setItem(accountSyncKey(activeGoogleSub),syncKey||'');
+ }
  activeGoogleSub='';
  localStorage.removeItem(ACTIVE_ACCOUNT_KEY);
  localStorage.setItem(ACCOUNT_MIGRATION_KEY,'1');
+ syncKey=localStorage.getItem(accountSyncKey('guest'))||'';
+ localStorage.removeItem('phaw-ai-sync-key');
  state=structuredClone(initial);
  persistStateSnapshot();
  render();
@@ -309,7 +318,7 @@ function load(){
 }
 let syncTimer=null;
 let syncBusy=false;
-let syncKey=localStorage.getItem('phaw-ai-sync-key')||'';
+let syncKey=activeGoogleSub?(localStorage.getItem(accountSyncKey(activeGoogleSub))||''):(localStorage.getItem(accountSyncKey('guest'))||localStorage.getItem('phaw-ai-sync-key')||'');
 let googleSessionToken=(JSON.parse(localStorage.getItem('phaw-google-session-v1')||'null')||{}).sessionToken||'';
 let googleSyncBusy=false;
 let googleSyncTimer=null;
@@ -466,7 +475,7 @@ async function connectSync(){
    const uploaded=await workerPost({action:'sync:put',syncKey:key,data:encrypted});
    localStorage.setItem('phaw-ai-sync-updated',String(uploaded.updatedAt||Date.now()));
   }
-  syncKey=key;localStorage.setItem('phaw-ai-sync-key',key);setSyncStatus('Cloud Sync ချိတ်ဆက်ပြီးပါပြီ။ ဒီ Code ကို အခြားစက်မှာလည်း အသုံးပြုနိုင်ပါတယ်။');
+  syncKey=key;localStorage.setItem(accountSyncKey(activeGoogleSub),key);setSyncStatus('Cloud Sync ချိတ်ဆက်ပြီးပါပြီ။ ဒီ Code ကို အခြားစက်မှာလည်း အသုံးပြုနိုင်ပါတယ်။');
  }catch(e){setSyncStatus('ချိတ်ဆက်မှု မအောင်မြင်ပါ · '+e.message)}
  finally{button.disabled=false}
 }
