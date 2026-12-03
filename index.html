@@ -254,10 +254,52 @@
 
 <script>
 const KEY='phaw-ai-v01';
+const ACTIVE_ACCOUNT_KEY='phaw-active-google-sub-v1';
+const ACCOUNT_MIGRATION_KEY='phaw-account-storage-migrated-v1';
+let activeGoogleSub=localStorage.getItem(ACTIVE_ACCOUNT_KEY)||'';
 const legacyWelcome='မင်္ဂလာပါ။ ကျွန်မ Phaw ပါ။ ဒီဗားရှင်းမှာ မင်းရဲ့စာတွေကို မှတ်စုအဖြစ် သိမ်းနိုင်ပါတယ်။ AI ချိတ်ဆက်မှုကို နောက်ဗားရှင်းမှာ ထည့်သွင်းနိုင်ပါတယ်။';
 const legacyDemoReply='မင်္ဂလာပါရှင်။ Phaw က ကြိုဆိုပါတယ်။ ကျွန်မကို Phaw လို့ ခေါ်ပါတယ်။\n\nဒီဗားရှင်းမှာ ကျွန်မရဲ့ စာတွေကို မှတ်စုအဖြစ် သိမ်းဆည်းနိုင်တယ်ဆိုတာ ဝမ်းသာစရာပါပဲ။ AI ချိတ်ဆက်မှုကို နောက်ဗားရှင်းမှာ ထည့်သွင်းပေးမယ် ဆိုတာလည်း စိတ်ဝင်စားစရာပါပဲရှင်။\n\nဘာများကူညီပေးရမလဲဆိုတာ ပြောပြပေးပါဦးနော်။';
 const initial={messages:[],memories:[],tasks:[],approvals:[]};
 let state=load();
+function accountStateKey(sub){return KEY+':account:'+String(sub)}
+function persistStateSnapshot(){
+ const snapshot=JSON.stringify(state);
+ localStorage.setItem(KEY,snapshot);
+ if(activeGoogleSub)localStorage.setItem(accountStateKey(activeGoogleSub),snapshot);
+}
+function switchGoogleAccountStorage(sub){
+ const next=String(sub||'').trim();
+ if(!next||next===activeGoogleSub)return;
+ const currentSnapshot=JSON.stringify(state);
+ if(activeGoogleSub){
+  localStorage.setItem(accountStateKey(activeGoogleSub),currentSnapshot);
+ }else if(!localStorage.getItem(ACCOUNT_MIGRATION_KEY)){
+  // First Google sign-in adopts existing local data once; later accounts start isolated.
+  localStorage.setItem(accountStateKey(next),currentSnapshot);
+  localStorage.setItem(ACCOUNT_MIGRATION_KEY,'1');
+ }
+ const stored=localStorage.getItem(accountStateKey(next));
+ if(stored){
+  try{
+   const parsed=JSON.parse(stored);
+   if(!parsed||!Array.isArray(parsed.messages)||!Array.isArray(parsed.memories)||!Array.isArray(parsed.tasks)||!Array.isArray(parsed.approvals))throw new Error('Invalid account state');
+   state={...initial,...parsed};
+  }catch(error){state=structuredClone(initial)}
+ }else state=structuredClone(initial);
+ activeGoogleSub=next;
+ localStorage.setItem(ACTIVE_ACCOUNT_KEY,next);
+ persistStateSnapshot();
+ render();
+}
+function leaveGoogleAccountStorage(){
+ if(activeGoogleSub)localStorage.setItem(accountStateKey(activeGoogleSub),JSON.stringify(state));
+ activeGoogleSub='';
+ localStorage.removeItem(ACTIVE_ACCOUNT_KEY);
+ localStorage.setItem(ACCOUNT_MIGRATION_KEY,'1');
+ state=structuredClone(initial);
+ persistStateSnapshot();
+ render();
+}
 function load(){
  try{
   const saved=JSON.parse(localStorage.getItem(KEY)||'{}');
@@ -302,18 +344,20 @@ window.handleGoogleCredential=async function(response){
   if(!result.ok||!result.user?.email)throw new Error('Google အကောင့်အတည်ပြုမရပါ။');
   googleSessionToken=result.sessionToken||'';
   localStorage.setItem(GOOGLE_SESSION_KEY,JSON.stringify({name:result.user.name||'',email:result.user.email,picture:result.user.picture||'',sub:result.user.sub,sessionToken:result.sessionToken,expiresAt:result.expiresAt,verifiedAt:Date.now()}));
+  switchGoogleAccountStorage(result.user.sub);
   renderGoogleSession();status.textContent='Google Login အောင်မြင်ပါသည်။ '+result.user.email;
   await googleAccountSync(true);
  }catch(error){status.textContent='Login မအောင်မြင်ပါ · '+error.message;}
 };
 document.getElementById('googleSignOut').onclick=()=>{
+ leaveGoogleAccountStorage();
  localStorage.removeItem(GOOGLE_SESSION_KEY);googleSessionToken='';
  if(window.google?.accounts?.id)window.google.accounts.id.disableAutoSelect();
  renderGoogleSession();document.getElementById('googleLoginStatus').textContent='Google အကောင့်မှ ထွက်ပြီးပါပြီ။';
 };
 
 function setSyncStatus(message){const el=document.getElementById('cloudSyncStatus');if(el)el.textContent=message}
-function save(sync=true){localStorage.setItem(KEY,JSON.stringify(state));render();if(sync&&(googleSessionToken||syncKey)){clearTimeout(syncTimer);clearTimeout(googleSyncTimer);if(googleSessionToken)googleSyncTimer=setTimeout(()=>googleAccountSync(false),1500);else syncTimer=setTimeout(()=>syncUpload(),1200)}}
+function save(sync=true){persistStateSnapshot();render();if(sync&&(googleSessionToken||syncKey)){clearTimeout(syncTimer);clearTimeout(googleSyncTimer);if(googleSessionToken)googleSyncTimer=setTimeout(()=>googleAccountSync(false),1500);else syncTimer=setTimeout(()=>syncUpload(),1200)}}
 function hexBytes(hex){if(!/^[a-f0-9]{64}$/i.test(hex))throw new Error('Sync Code သည် Hexadecimal 64 လုံး ဖြစ်ရပါမယ်');return new Uint8Array(hex.match(/.{2}/g).map(x=>parseInt(x,16)))}
 function toB64(bytes){let s='';bytes.forEach(b=>s+=String.fromCharCode(b));return btoa(s)}
 function fromB64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
@@ -333,6 +377,7 @@ async function decryptSyncState(payload,key){
 }
 async function googleAccountSync(firstLogin=false){
  const session=JSON.parse(localStorage.getItem(GOOGLE_SESSION_KEY)||'null');
+ if(session?.sub&&activeGoogleSub!==session.sub)switchGoogleAccountStorage(session.sub);
  if(!session?.sub||!googleSessionToken||googleSyncBusy||!navigator.onLine)return;
  googleSyncBusy=true;
  try{
@@ -345,13 +390,13 @@ async function googleAccountSync(firstLogin=false){
   if(remote.data){
    if(firstLogin&&remoteCount>0){
     if(localCount===0||await confirmSyncAction('ဒီ Google အကောင့်မှာ သိမ်းထားတဲ့ Chat၊ Memory နဲ့ Tasks တွေရှိပါတယ်။ ဒီဖုန်းထဲ ပြန်ယူမလား။')){
-     state=remote.data;localStorage.setItem(KEY,JSON.stringify(state));render();
+     state=remote.data;persistStateSnapshot();render();
     }else{
      uploadLocal=await confirmSyncAction('ဒီဖုန်းထဲက ဒေတာကို Google Account Cloud ထဲသို့ အစားထိုးသိမ်းမလား။');
     }
    }else if(remote.updatedAt>lastSync&&!firstLogin){
     if(await confirmSyncAction('Cloud ထဲက ဒေတာက ဒီဖုန်းနောက်ဆုံး Sync လုပ်ထားတာထက် အသစ်ဖြစ်နေပါတယ်။ Cloud ဒေတာကို ပြန်ယူမလား။ မယူရင် ဒီဖုန်းဒေတာကို Cloud သို့ တင်ပါမယ်။')){
-     state=remote.data;localStorage.setItem(KEY,JSON.stringify(state));render();
+     state=remote.data;persistStateSnapshot();render();
     }else uploadLocal=true;
    }else uploadLocal=true;
   }else uploadLocal=true;
@@ -414,7 +459,7 @@ async function connectSync(){
   if(remote.data){
    const restored=await decryptSyncState(remote.data,key);
    if(!await confirmSyncAction('Cloud မှာ သိမ်းထားတဲ့ ဒေတာရှိပါတယ်။ ဒီဖုန်းထဲက Chat၊ Memory နဲ့ Tasks တွေကို Cloud ဒေတာနဲ့ အစားထိုးမလား။')){setSyncStatus('ပြန်ယူခြင်းကို ပယ်ဖျက်လိုက်သည်။');return}
-   state=restored;localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem('phaw-ai-sync-updated',String(remote.updatedAt||0));render();
+   state=restored;persistStateSnapshot();localStorage.setItem('phaw-ai-sync-updated',String(remote.updatedAt||0));render();
   }else{
    if(!await confirmSyncAction('ဒီ Sync Code နဲ့ Cloud မှာ ဒေတာမရှိသေးပါ။ ဒီဖုန်းထဲက ဒေတာကို Cloud မှာ ပထမဆုံးအကြိမ် သိမ်းမလား။')){setSyncStatus('ချိတ်ဆက်ခြင်းကို ပယ်ဖျက်လိုက်သည်။');return}
    const encrypted=await encryptSyncState(state,key);
@@ -774,7 +819,7 @@ document.getElementById('importDataFile').onchange=e=>{
 };
 document.getElementById('clearData').onclick=()=>{if(confirm('မှတ်ဉာဏ်၊ Chat၊ လုပ်ငန်းနှင့် အတည်ပြုချက်မှတ်တမ်းအားလုံးကို ဖျက်မှာ သေချာပါသလား။')){state=structuredClone(initial);save()}};
 function net(){document.getElementById('netStatus').textContent=navigator.onLine?'Online':'Offline'}
-window.addEventListener('online',net);window.addEventListener('online',()=>{if(googleSessionToken)googleAccountSync(false);else if(syncKey)syncUpload()});window.addEventListener('offline',net);net();render();updateWakeWordButton();renderGoogleSession();updateWebSearchToggle();updateOfflineModeToggle();if(window.PhawNative&&window.PhawNative.getBurmeseTtsStatus)window.PhawTtsStatus(window.PhawNative.getBurmeseTtsStatus());if(window.PhawNative&&window.PhawNative.isOfflineModelDownloaded&&window.PhawNative.isOfflineModelDownloaded())window.PhawOfflineStatus('Offline AI မော်ဒယ် ရှိပြီးဖြစ်သည်။ ဖွင့်ရန် အသင့်ဖြစ်နေသည်။');if(googleSessionToken){const session=JSON.parse(localStorage.getItem(GOOGLE_SESSION_KEY)||'null');googleAccountSync(!localStorage.getItem('phaw-google-sync-initialized-'+(session?.sub||'')));}
+window.addEventListener('online',net);window.addEventListener('online',()=>{if(googleSessionToken)googleAccountSync(false);else if(syncKey)syncUpload()});window.addEventListener('offline',net);net();render();updateWakeWordButton();renderGoogleSession();updateWebSearchToggle();updateOfflineModeToggle();if(window.PhawNative&&window.PhawNative.getBurmeseTtsStatus)window.PhawTtsStatus(window.PhawNative.getBurmeseTtsStatus());if(window.PhawNative&&window.PhawNative.isOfflineModelDownloaded&&window.PhawNative.isOfflineModelDownloaded())window.PhawOfflineStatus('Offline AI မော်ဒယ် ရှိပြီးဖြစ်သည်။ ဖွင့်ရန် အသင့်ဖြစ်နေသည်။');if(googleSessionToken){const session=JSON.parse(localStorage.getItem(GOOGLE_SESSION_KEY)||'null');if(session?.sub)switchGoogleAccountStorage(session.sub);googleAccountSync(!localStorage.getItem('phaw-google-sync-initialized-'+(session?.sub||'')));}
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
 </body></html>
