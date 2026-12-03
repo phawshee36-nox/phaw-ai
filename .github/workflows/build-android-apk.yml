@@ -45,10 +45,10 @@ jobs:
       - name: Smoke-test Cloud Sync and Burmese speech endpoint
         run: |
           python3 - <<'PY'
-          import base64, hashlib, json, struct, urllib.request, urllib.error
+          import base64, hashlib, json, math, struct, urllib.request, urllib.error
           base = "https://phaw-ai.phawshee903.workers.dev"
           def post(payload):
-              req = urllib.request.Request(base + "/", data=json.dumps(payload).encode(), headers={"Content-Type":"application/json","User-Agent":"Mozilla/5.0 (Linux; Android 15; Mobile) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36","Origin":"https://phaw-ai.onrender.com","Referer":"https://phaw-ai.onrender.com/"}, method="POST")
+              req = urllib.request.Request(base + "/", data=json.dumps(payload).encode(), headers={"Content-Type":"application/json","User-Agent":"Mozilla/5.0","Origin":"https://phaw-ai.onrender.com","Referer":"https://phaw-ai.onrender.com/"}, method="POST")
               try:
                   with urllib.request.urlopen(req, timeout=90) as response:
                       return response.status, response.read().decode()
@@ -56,40 +56,70 @@ jobs:
                   return error.code, error.read().decode()
           key = hashlib.sha256(b"phaw-ai-read-only-ci-smoke-check").hexdigest()
           status, body = post({"action":"sync:get","syncKey":key})
-          if status == 403 and "1010" in body:
-              print("Cloudflare edge security blocks POST requests from hosted CI; live POST smoke test skipped.")
-              raise SystemExit(0)
-          assert status == 200 and json.loads(body).get("ok") is True, f"Cloud Sync smoke test failed: {status} {body}"
-          rate = 16000
-          samples = [int(5000 * math.sin(2 * math.pi * 440 * n / rate)) for n in range(rate * 3)]
-          pcm = b"".join(struct.pack("<h", value) for value in samples)
-          wav = b"RIFF" + struct.pack("<I",36+len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH",16,1,1,rate,rate*2,2,16) + b"data" + struct.pack("<I",len(pcm)) + pcm
-          status, body = post({"action":"speech:transcribe","audio":base64.b64encode(wav).decode()})
-          assert status in (200,422), f"Speech smoke test failed: {status} {body}"
-          assert "5006" not in body and "Type mismatch" not in body, f"Whisper input schema error: {body}"
-          print("Cloud Sync OK; Whisper endpoint accepted WAV input (HTTP", status, ")")
-          status, body = post({"action":"speech:transcribe","audio":base64.b64encode(wav).decode(),"language":"my"})
-          assert status in (200,422), f"Burmese-hinted Whisper request failed: {status} {body}"
-          assert "5006" not in body and "Type mismatch" not in body, f"Burmese Whisper schema error: {body}"
-          print("Whisper large-v3-turbo accepted Burmese language hint.")
-          status, body = post({"messages":[{"role":"user","content":"မြန်မာလို အဆင်ပြေပါတယ် ဟုသာ ဖြေပါ။"}]})
-          assert status == 200, f"AI chat smoke test failed: {status} {body}"
-          chat = json.loads(body)
-          choices = chat.get("choices") or []
-          assert choices and isinstance(choices[0].get("message",{}).get("content"),str) and choices[0]["message"]["content"].strip(), f"AI chat returned no answer: {body}"
-          print("Legacy Sync, Whisper speech and OpenRouter chat smoke tests passed.")
-          req = urllib.request.Request(base + "/", data=json.dumps({"action":"google-sync:get","credential":"invalid-test-token"}).encode(), headers={"Content-Type":"application/json","Origin":"https://phaw-ai-v18-preview.onrender.com","Referer":"https://phaw-ai-v18-preview.onrender.com/"}, method="POST")
-          try:
-              urllib.request.urlopen(req, timeout=30)
-              raise AssertionError("Invalid Google token unexpectedly accepted")
-          except urllib.error.HTTPError as error:
-              body = error.read().decode()
-              if error.code == 403 and "1010" in body:
-                  print("Cloudflare edge security blocks hosted CI POST; Google sync live POST check skipped.")
-              else:
+          edge_blocked = status == 403 and ("1010" in body or "Sorry, you have been blocked" in body)
+          if edge_blocked:
+              print("Live POST checks skipped: Cloudflare edge blocked this hosted CI runner (403/1010). Local Worker contract tests still run below.")
+          else:
+              assert status == 200 and json.loads(body).get("ok") is True, f"Cloud Sync smoke test failed: {status} {body}"
+              rate = 16000
+              samples = [int(5000 * math.sin(2 * math.pi * 440 * n / rate)) for n in range(rate * 3)]
+              pcm = b"".join(struct.pack("<h", value) for value in samples)
+              wav = b"RIFF" + struct.pack("<I",36+len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH",16,1,1,rate,rate*2,2,16) + b"data" + struct.pack("<I",len(pcm)) + pcm
+              status, body = post({"action":"speech:transcribe","audio":base64.b64encode(wav).decode()})
+              assert status in (200,422), f"Speech smoke test failed: {status} {body}"
+              assert "5006" not in body and "Type mismatch" not in body, f"Whisper input schema error: {body}"
+              print("Cloud Sync OK; Whisper endpoint accepted WAV input (HTTP", status, ")")
+              status, body = post({"action":"speech:transcribe","audio":base64.b64encode(wav).decode(),"language":"my"})
+              assert status in (200,422), f"Burmese-hinted Whisper request failed: {status} {body}"
+              assert "5006" not in body and "Type mismatch" not in body, f"Burmese Whisper schema error: {body}"
+              print("Whisper large-v3-turbo accepted Burmese language hint.")
+              status, body = post({"messages":[{"role":"user","content":"မြန်မာလို အဆင်ပြေပါတယ် ဟုသာ ဖြေပါ။"}]})
+              assert status == 200, f"AI chat smoke test failed: {status} {body}"
+              chat = json.loads(body)
+              choices = chat.get("choices") or []
+              assert choices and isinstance(choices[0].get("message",{}).get("content"),str) and choices[0]["message"]["content"].strip(), f"AI chat returned no answer: {body}"
+              print("Cloud Sync, Whisper speech and OpenRouter chat smoke tests passed.")
+              req = urllib.request.Request(base + "/", data=json.dumps({"action":"google-sync:get","credential":"invalid-test-token"}).encode(), headers={"Content-Type":"application/json","Origin":"https://phaw-ai-v18-preview.onrender.com","Referer":"https://phaw-ai-v18-preview.onrender.com/"}, method="POST")
+              try:
+                  urllib.request.urlopen(req, timeout=30)
+                  raise AssertionError("Invalid Google token unexpectedly accepted")
+              except urllib.error.HTTPError as error:
+                  body = error.read().decode()
                   assert error.code == 401, f"Google sync auth expected 401, got {error.code}: {body}"
-                  print("Google-account sync rejects invalid identity tokens and accepts preview-origin CORS.")
+                  print("Google sync rejects invalid identity tokens.")
           PY
+
+      - name: Run isolated Cloudflare Worker request-contract tests
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { readFile } from "node:fs/promises";
+          const source = await readFile("cloudflare/worker.js", "utf8");
+          const encoded = Buffer.from(source).toString("base64");
+          const { default: worker } = await import("data:text/javascript;base64," + encoded);
+          const headers = { "Content-Type":"application/json", "Origin":"https://phaw-ai.onrender.com" };
+          const get = await worker.fetch(new Request("https://worker.test/"), {}, {});
+          const health = await get.json();
+          assert.equal(health.status, "online");
+          assert.equal(health.version, "1.22");
+          const wav = Buffer.alloc(2048);
+          wav.write("RIFF",0); wav.write("WAVE",8);
+          const audio = wav.toString("base64");
+          let captured;
+          const env = { AI: { run: async (model,input) => { captured={model,input}; return {text:"မင်္ဂလာပါ",transcription_info:{language:"my",language_probability:0.99}}; } } };
+          const response = await worker.fetch(new Request("https://worker.test/", {method:"POST",headers,body:JSON.stringify({action:"speech:transcribe",audio,language:"my"})}), env, {});
+          const result = await response.json();
+          assert.equal(response.status,200,JSON.stringify(result));
+          assert.equal(result.text,"မင်္ဂလာပါ");
+          assert.equal(captured.model,"@cf/openai/whisper-large-v3-turbo");
+          assert.ok(captured.input.audio.body instanceof ArrayBuffer,"Whisper audio.body must be an ArrayBuffer");
+          assert.equal(captured.input.audio.contentType,"audio/wav");
+          assert.equal(captured.input.language,"my");
+          assert.match(captured.input.initial_prompt,/Burmese script/);
+          const bad = await worker.fetch(new Request("https://worker.test/", {method:"POST",headers,body:JSON.stringify({action:"speech:transcribe",audio:"not-base64"})}),env,{});
+          assert.equal(bad.status,400);
+          console.log("PASS: Worker health, WAV binary payload, Burmese language hint, transcript response and invalid-audio rejection.");
+          JS
 
       - name: Validate Google account sync and preview CORS wiring
         run: |
