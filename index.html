@@ -449,7 +449,6 @@ function render(){
  const matches=hq?state.messages.map((x,i)=>({...x,index:i})).filter(x=>String(x.text||'').toLowerCase().includes(hq)).slice(-30).reverse():[];
  const history=document.getElementById('historyList');
  if(history)history.innerHTML=hq?(matches.length?matches.map(x=>`<div class="item"><main><b>${x.role==='user'?'မေးခွန်း':'Phaw အဖြေ'}</b><div>${esc(String(x.text||'').slice(0,280))}</div><small>${x.date?new Date(x.date).toLocaleString():'စကားဝိုင်းမှတ်တမ်း'}</small></main><button class="btn secondary" data-openhistory="${x.index}">ဖွင့်</button></div>`).join(''):'<div class="empty">ကိုက်ညီသော စကားဝိုင်း မရှိပါ။</div>'):'ရှာဖွေရန် စာသားထည့်ပါ။';
- document.getElementById('memoryList').innerHTML=state.memories.length?state.memories.map((x,i)=>`<div class="item"><main>${esc(x.text)}<small>${new Date(x.date).toLocaleString()}</small></main><button class="btn danger" data-delmem="${i}">ဖျက်</button></div>`).join(''):'<div class="empty">မှတ်ဉာဏ် မရှိသေးပါ။</div>';
  document.getElementById('taskList').innerHTML=state.tasks.length?state.tasks.map((x,i)=>`<div class="item"><input class="check" type="checkbox" data-task="${i}" ${x.done?'checked':''}><main style="${x.done?'text-decoration:line-through;opacity:.55':''}">${esc(x.text)}<small>${new Date(x.date).toLocaleDateString()}</small></main><button class="btn danger" data-deltask="${i}">ဖျက်</button></div>`).join(''):'<div class="empty">လုပ်ငန်း မရှိသေးပါ။</div>';
  document.getElementById('approvalList').innerHTML=state.approvals.map((x,i)=>`<div class="approval"><b>${esc(x.text)}</b><p>အခြေအနေ - ${x.status}</p>${x.status==='စောင့်ဆိုင်းနေသည်'?`<button class="btn" data-approve="${i}">အတည်ပြု</button> <button class="btn danger" data-reject="${i}">ငြင်းပယ်</button>`:''}</div>`).join('');
 }
@@ -492,7 +491,10 @@ document.getElementById('imageBtn').onclick=()=>document.getElementById('imageIn
 document.getElementById('documentBtn').onclick=()=>document.getElementById('documentInput').click();
 document.getElementById('removeDocument').onclick=()=>{pendingDocument={name:'',text:''};document.getElementById('documentPreview').style.display='none';setVoiceStatus('ဖိုင်ကို ဖယ်လိုက်ပါပြီ။')};
 async function extractPdfText(file){
- if(!window.pdfjsLib)throw new Error('PDF ဖတ်ရန် PDF စနစ် မရရှိပါ။ အင်တာနက်ချိတ်ဆက်ပြီး ထပ်ကြိုးစားပါ။');
+ if(!window.pdfjsLib){
+  await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('PDF ဖတ်ရန် စာကြည့်တိုက်ကို ဒေါင်းလုဒ်မရပါ။'));document.head.appendChild(script)});
+ }
+ if(!window.pdfjsLib)throw new Error('PDF ဖတ်စနစ် မရရှိပါ။');
  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
  const bytes=new Uint8Array(await file.arrayBuffer()),pdf=await pdfjsLib.getDocument({data:bytes}).promise;
  const pages=[];for(let i=1;i<=Math.min(pdf.numPages,40);i++){const page=await pdf.getPage(i),content=await page.getTextContent();pages.push(content.items.map(x=>x.str||'').join(' '))}
@@ -679,7 +681,7 @@ document.getElementById('speakLastBtn').onclick=()=>{
 document.getElementById('stopSpeakBtn').onclick=()=>{stopPhawSpeech();setVoiceStatus('အသံဖတ်ခြင်း ရပ်လိုက်ပါပြီ။')};
 document.getElementById('sendBtn').onclick = async () => {
   const el=document.getElementById('chatInput'),btn=document.getElementById('sendBtn'),v=el.value.trim();
-  if((!v&&!pendingImageData)||btn.disabled||imageBusy)return;
+  if((!v&&!pendingImageData&&!pendingDocument.text)||btn.disabled||imageBusy)return;
   const deviceAction=v?detectDeviceCommand(v):null;
   if(deviceAction&&window.PhawNative&&typeof window.PhawNative.performDeviceAction==='function'){
     state.messages.push({role:'user',text:v});el.value='';save();
