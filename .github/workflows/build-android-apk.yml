@@ -530,6 +530,21 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$PROD_APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$PREVIEW_APK"
 
+      - name: Validate voice language initialization order
+        run: |
+          python3 - <<'PY'
+          html = open("index.html", encoding="utf-8").read()
+          start = html.index("const blob=new Blob(cloudChunks")
+          end = html.index("const result=await workerPost({action:'speech:transcribe'", start)
+          voice_block = html[start:end]
+          declaration = voice_block.index("const voiceLanguage=")
+          first_use = voice_block.index("voiceLanguage===")
+          assert declaration < first_use, "voiceLanguage is referenced before initialization"
+          assert "convertVoiceToWavBase64(blob)" in voice_block
+          assert "workerPost({action:'speech:transcribe',audio,language:voiceLanguage})" in html
+          print("PASS: voice language is initialized before use and sent to Whisper.")
+          PY
+
       - name: Install and launch preview APK in Android emulator
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
@@ -544,10 +559,7 @@ jobs:
             adb install -r android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk
             adb logcat -c
             adb shell monkey -p com.phaw.ai.preview 1
-            for attempt in $(seq 1 30); do
-              if adb shell pidof com.phaw.ai.preview >/dev/null 2>&1; then break; fi
-              sleep 1
-            done
+            sleep 8
             adb shell pidof com.phaw.ai.preview
             adb shell dumpsys activity activities | grep -E "ResumedActivity|mResumedActivity" | grep -q "com.phaw.ai.preview"
             if adb logcat -d | grep -E "FATAL EXCEPTION|Process: com.phaw.ai.preview"; then
