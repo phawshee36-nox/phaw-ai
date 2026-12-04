@@ -794,16 +794,16 @@ document.getElementById('chatInput').addEventListener(
 function extractExplicitMemory(text){
  const source=String(text||'').trim();
  const patterns=[
-  /^(?:please\\s+)?(?:မှတ်ထား(?:ပေး)?ပါ|မှတ်ထားပေးပါ|မှတ်မိနေပါ|ဒါကိုမှတ်ထား(?:ပေး)?ပါ|remember(?:\\s+this|\\s+that)?|save\\s+(?:this|that)\\s+to\\s+memory)\\s*[:：,-]?\\s*(.{3,500})$/i,
-  /^(.{3,500}?)\\s*(?:ကို\\s*)?(?:မှတ်ထားပေးပါ|မှတ်ထားပါ|မှတ်မိနေပါ)$/i
+  /^(?:please\s+)?(?:မှတ်ထား(?:ပေး)?ပါ|မှတ်ထားပေးပါ|မှတ်မိနေပါ|ဒါကိုမှတ်ထား(?:ပေး)?ပါ|remember(?:\s+this|\s+that)?|save\s+(?:this|that)\s+to\s+memory)\s*[:：,-]?\s*(.{3,500})$/i,
+  /^(.{3,500}?)\s*(?:ကို\s*)?(?:မှတ်ထားပေးပါ|မှတ်ထားပါ|မှတ်မိနေပါ)$/i
  ];
  for(const pattern of patterns){const match=source.match(pattern);if(match)return (match[2]||match[1]||'').trim()}
  return '';
 }
 function retrieveRelevantMemories(query,limit=18){
  const source=String(query||'').toLocaleLowerCase();
- const terms=source.split(/[^\\p{L}\\p{N}]+/u).filter(x=>x.length>1);
- const makeBigrams=value=>{const chars=Array.from(String(value||'').replace(/\\s+/g,''));const out=[];for(let i=0;i<chars.length-1;i++)out.push(chars[i]+chars[i+1]);return out};
+ const terms=source.split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>1);
+ const makeBigrams=value=>{const chars=Array.from(String(value||'').replace(/\s+/g,''));const out=[];for(let i=0;i<chars.length-1;i++)out.push(chars[i]+chars[i+1]);return out};
  const queryGrams=new Set(makeBigrams(source));
  const scored=state.memories.map((m,index)=>{
   const body=String(m.text||'').toLocaleLowerCase();
