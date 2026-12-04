@@ -547,6 +547,45 @@ document.getElementById('heyPhawToggle').onclick=()=>{if(!window.PhawNative||typ
 document.getElementById('imageBtn').onclick=()=>document.getElementById('imageInput').click();
 document.getElementById('documentBtn').onclick=()=>document.getElementById('documentInput').click();
 document.getElementById('removeDocument').onclick=()=>{pendingDocument={name:'',text:''};document.getElementById('documentPreview').style.display='none';setVoiceStatus('ဖိုင်ကို ဖယ်လိုက်ပါပြီ။')};
+let phawOcrWorkerPromise=null;
+const PHawOcrMaxPages=8;
+function loadTesseract(){
+ if(window.Tesseract)return Promise.resolve(window.Tesseract);
+ return new Promise((resolve,reject)=>{
+  const existing=document.querySelector('script[data-phaw-tesseract]');
+  if(existing){existing.addEventListener('load',()=>resolve(window.Tesseract),{once:true});existing.addEventListener('error',()=>reject(new Error('OCR စာကြည့်တိုက်ကို မရယူနိုင်ပါ။')),{once:true});return}
+  const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';script.dataset.phawTesseract='1';
+  script.onload=()=>window.Tesseract?resolve(window.Tesseract):reject(new Error('OCR စာကြည့်တိုက် မစတင်နိုင်ပါ။'));
+  script.onerror=()=>reject(new Error('OCR စာကြည့်တိုက်ကို မရယူနိုင်ပါ။ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပါ။'));
+  document.head.appendChild(script);
+ });
+}
+async function getPhawOcrWorker(){
+ if(!phawOcrWorkerPromise){
+  phawOcrWorkerPromise=(async()=>{
+   const api=await loadTesseract();
+   return api.createWorker('mya+eng',1,{
+    langPath:'https://tessdata.projectnaptha.com/4.0.0',
+    logger:progress=>{
+     if(progress.status==='loading language traineddata')setVoiceStatus('မြန်မာ OCR ဘာသာစကားဖိုင်ကို ဒေါင်းလုဒ်လုပ်နေသည်...');
+     else if(progress.status==='recognizing text')setVoiceStatus('Scan PDF စာသားဖတ်နေသည် · '+Math.round((progress.progress||0)*100)+'%');
+    }
+   });
+  })().catch(error=>{phawOcrWorkerPromise=null;throw error});
+ }
+ return phawOcrWorkerPromise;
+}
+async function extractScannedPdfPage(page,pageNumber){
+ const viewport=page.getViewport({scale:1.65});
+ const canvas=document.createElement('canvas'),context=canvas.getContext('2d',{willReadFrequently:false});
+ canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+ if(canvas.width>2600||canvas.height>3600)throw new Error('စာမျက်နှာအရွယ်အစား အလွန်ကြီးနေသည်။');
+ await page.render({canvasContext:context,viewport}).promise;
+ const worker=await getPhawOcrWorker();
+ const result=await worker.recognize(canvas);
+ canvas.width=0;canvas.height=0;
+ return String(result?.data?.text||'').trim();
+}
 async function extractPdfText(file){
  if(!window.pdfjsLib){
   await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('PDF ဖတ်ရန် စာကြည့်တိုက်ကို ဒေါင်းလုဒ်မရပါ။'));document.head.appendChild(script)});
@@ -554,7 +593,19 @@ async function extractPdfText(file){
  if(!window.pdfjsLib)throw new Error('PDF ဖတ်စနစ် မရရှိပါ။');
  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
  const bytes=new Uint8Array(await file.arrayBuffer()),pdf=await pdfjsLib.getDocument({data:bytes}).promise;
- const pages=[];for(let i=1;i<=Math.min(pdf.numPages,40);i++){const page=await pdf.getPage(i),content=await page.getTextContent();pages.push(content.items.map(x=>x.str||'').join(' '))}
+ const pages=[];let scannedPages=0;
+ for(let i=1;i<=Math.min(pdf.numPages,40);i++){
+  const page=await pdf.getPage(i),content=await page.getTextContent();
+  let pageText=content.items.map(x=>x.str||'').join(' ').trim();
+  if(!pageText){
+   if(scannedPages>=PHawOcrMaxPages){pages.push('[စာမျက်နှာ '+i+': OCR အခမဲ့စမ်းသပ်မှုတွင် Scan စာမျက်နှာ '+PHawOcrMaxPages+' မျက်နှာအထိသာ ဖတ်နိုင်သည်]');continue}
+   scannedPages++;
+   setVoiceStatus('Scan PDF ကို မြန်မာ/English OCR ဖြင့် ဖတ်နေသည် · '+scannedPages+'/'+PHawOcrMaxPages);
+   pageText=await extractScannedPdfPage(page,i);
+   if(!pageText)pageText='[စာမျက်နှာ '+i+': OCR ဖြင့် စာသားမတွေ့ပါ]';
+  }
+  pages.push(pageText);
+ }
  return pages.join('\n');
 }
 async function readDocumentFile(file){
