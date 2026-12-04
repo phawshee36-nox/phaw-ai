@@ -35,7 +35,7 @@ class OfflineModelManager(context: Context, private val listener: Listener) {
 
     companion object {
         const val MODEL_URL = "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B.litertlm"
-        const val MODEL_SHA256 = "c5f39b419192678c6e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108"
+        const val MODEL_SHA256 = "c5f39b419192678c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108"
         const val MIN_MODEL_BYTES = 600_000_000L
     }
 
