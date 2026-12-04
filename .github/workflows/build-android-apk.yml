@@ -584,6 +584,7 @@ jobs:
           JS
 
       - name: Install and launch preview APK in Android emulator
+        timeout-minutes: 15
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
         uses: reactivecircus/android-emulator-runner@v2
