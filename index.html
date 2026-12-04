@@ -264,6 +264,9 @@ let state=load();
 function accountStateKey(sub){return KEY+':account:'+String(sub)}
 function accountSyncKey(sub){return 'phaw-ai-sync-key:'+String(sub||'guest')}
 function persistStateSnapshot(){
+ const now=Date.now();
+ state.messages.forEach(message=>{if(message&&!Number.isFinite(Number(message.date)))message.date=now});
+ state.memories.forEach(memory=>{if(memory&&!Number.isFinite(Number(memory.date)))memory.date=now});
  const snapshot=JSON.stringify(state);
  localStorage.setItem(KEY,snapshot);
  if(activeGoogleSub)localStorage.setItem(accountStateKey(activeGoogleSub),snapshot);
@@ -790,21 +793,29 @@ document.getElementById('chatInput').addEventListener(
 
 function extractExplicitMemory(text){
  const source=String(text||'').trim();
- const match=source.match(/^(?:please\s+)?(?:မှတ်ထား(?:ပေးပါ|ပါ)|မှတ်မိနေပါ|remember(?: this| that)?|save (?:this|that) to memory)\s*[:：,-]?\s*(.{3,500})$/i);
- return match?match[1].trim():'';
+ const patterns=[
+  /^(?:please\\s+)?(?:မှတ်ထား(?:ပေး)?ပါ|မှတ်ထားပေးပါ|မှတ်မိနေပါ|ဒါကိုမှတ်ထား(?:ပေး)?ပါ|remember(?:\\s+this|\\s+that)?|save\\s+(?:this|that)\\s+to\\s+memory)\\s*[:：,-]?\\s*(.{3,500})$/i,
+  /^(.{3,500}?)\\s*(?:ကို\\s*)?(?:မှတ်ထားပေးပါ|မှတ်ထားပါ|မှတ်မိနေပါ)$/i
+ ];
+ for(const pattern of patterns){const match=source.match(pattern);if(match)return (match[2]||match[1]||'').trim()}
+ return '';
 }
 function retrieveRelevantMemories(query,limit=18){
- const terms=String(query||'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>1);
+ const source=String(query||'').toLocaleLowerCase();
+ const terms=source.split(/[^\\p{L}\\p{N}]+/u).filter(x=>x.length>1);
+ const makeBigrams=value=>{const chars=Array.from(String(value||'').replace(/\\s+/g,''));const out=[];for(let i=0;i<chars.length-1;i++)out.push(chars[i]+chars[i+1]);return out};
+ const queryGrams=new Set(makeBigrams(source));
  const scored=state.memories.map((m,index)=>{
-  const body=String(m.text||'').toLowerCase();
-  const score=terms.reduce((sum,t)=>sum+(body.includes(t)?(t.length>3?3:1):0),0);
-  return {text:m.text,score,index,date:Number(m.date)||0};
- }).filter(x=>x.text&&x.score>0).sort((a,b)=>b.score-a.score||b.date-a.date);
- const selected=scored.slice(0,limit);
- if(selected.length<Math.min(4,state.memories.length)){
-  const recent=state.memories.map((m,index)=>({text:m.text,index,date:Number(m.date)||0})).sort((a,b)=>b.date-a.date);
-  for(const item of recent){if(selected.length>=Math.min(4,state.memories.length))break;if(!selected.some(x=>x.index===item.index))selected.push(item)}
- }
+  const body=String(m.text||'').toLocaleLowerCase();
+  const wordScore=terms.reduce((sum,t)=>sum+(body.includes(t)?(t.length>3?4:1):0),0);
+  const grams=makeBigrams(body),overlap=grams.reduce((sum,g)=>sum+(queryGrams.has(g)?1:0),0);
+  const gramScore=queryGrams.size?Math.min(8,overlap/Math.max(1,Math.sqrt(queryGrams.size))):0;
+  return {text:m.text,score:wordScore+gramScore,index,date:Number(m.date)||0};
+ }).filter(x=>x.text).sort((a,b)=>b.score-a.score||b.date-a.date);
+ const selected=scored.filter(x=>x.score>0).slice(0,limit);
+ const recent=state.memories.map((m,index)=>({text:m.text,index,date:Number(m.date)||0,score:0})).sort((a,b)=>b.date-a.date);
+ const minimum=Math.min(6,state.memories.length,limit);
+ for(const item of recent){if(selected.length>=minimum)break;if(!selected.some(x=>x.index===item.index))selected.push(item)}
  return selected.slice(0,limit).map(x=>x.text);
 }
 document.getElementById('memorySearch').addEventListener('input',render);
