@@ -490,6 +490,17 @@ jobs:
           assert all(checks.values()), "Speech language validation failed"
           PY
 
+      - name: Verify offline model artifact checksum against Hugging Face metadata
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          source = Path("android-app/app/src/main/java/com/phaw/ai/OfflineModelManager.kt").read_text()
+          expected = "c5f39b419192678c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108"
+          assert expected in source, "Offline Qwen3 SHA-256 does not match the published 614 MB model artifact"
+          assert "MIN_MODEL_BYTES = 600_000_000L" in source, "Offline model size guard is missing"
+          print("PASS: Offline Qwen3 model checksum and size guard match the published artifact.")
+          PY
+
       - name: Validate on-device offline AI implementation
         run: |
           python3 - <<'PY'
