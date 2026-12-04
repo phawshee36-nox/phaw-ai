@@ -469,6 +469,24 @@ jobs:
           assert all(checks.values()), "Burmese TTS diagnostics validation failed"
           PY
 
+      - name: Validate native Android speech language selection
+        run: |
+          python3 - <<'PY'
+          java = open("android-app/app/src/main/java/com/phaw/ai/MainActivity.java", encoding="utf-8").read()
+          html = open("index.html", encoding="utf-8").read()
+          checks = {
+              "Browser fallback passes selected language to Android": "PhawNative.startListening(document.getElementById('voiceLanguageSelect')?.value||'auto')" in html,
+              "Native bridge preserves selected language": 'pendingSpeechLanguage="en".equals(language)?"en":"my".equals(language)?"my":"auto"' in java,
+              "Burmese maps to my-MM": '"my".equals(language)?"my-MM"' in java,
+              "English maps to en-US": '"en".equals(language)?"en-US"' in java,
+              "Auto does not force Burmese locale": 'if(recognitionLocale!=null)' in java,
+              "Wake-word remains Burmese": 'startSpeechRecognition(true,"my")' in java,
+          }
+          for name, ok in checks.items():
+              print(("PASS" if ok else "FAIL") + ": " + name)
+          assert all(checks.values()), "Native speech language selection validation failed"
+          PY
+
       - name: Validate Burmese and English speech language hints
         run: |
           python3 - <<'PY'
