@@ -373,6 +373,7 @@ jobs:
           python3 - <<'PY'
           html = open("index.html", encoding="utf-8").read()
           activity = open("android-app/app/src/main/java/com/phaw/ai/MainActivity.java", encoding="utf-8").read()
+          gradle = open("android-app/app/build.gradle", encoding="utf-8").read()
           screen = open("android-app/app/src/main/java/com/phaw/ai/ScreenCaptureService.java", encoding="utf-8").read()
           checks = {
               "Vision panel": 'id="screenVisionBtn"' in html and "Phaw Vision" in html,
@@ -380,8 +381,8 @@ jobs:
               "Android MediaProjection consent": "createScreenCaptureIntent()" in activity,
               "Screen result returns to chat": "PhawScreenCaptureResult" in activity and "PhawScreenCaptureResult" in html,
               "Vision model receives screenshot": "image_url" in screen and "API" in screen,
-              "v1.8 APK opens isolated preview": 'webView.loadUrl("https://phaw-ai-v18-preview.onrender.com/")' in activity,
-              "Preview host remains inside WebView": "phaw-ai-v18-preview.onrender.com" in activity,
+              "v1.8 APK opens flavor-specific website": "webView.loadUrl(getString(R.string.phaw_web_url))" in activity,
+              "Preview host remains inside WebView": "phaw-ai-v18-preview.onrender.com" in gradle and "phaw-ai-v18-preview.onrender.com" in activity,
           }
           for name, ok in checks.items():
               print(("PASS" if ok else "FAIL") + ": " + name)
