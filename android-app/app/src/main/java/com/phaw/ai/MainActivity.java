@@ -206,7 +206,7 @@ public class MainActivity extends Activity {
                         String command=removeWakePhrase(spoken);
                         if(command.isEmpty()){
                             if(webView!=null)webView.evaluateJavascript("window.PhawWakeWordDetected&&window.PhawWakeWordDetected()",null);
-                            handler.postDelayed(()->{if(wakeWordEnabled&&activityResumed)startSpeechRecognition(false);},350);
+                            handler.postDelayed(()->{if(wakeWordEnabled&&activityResumed)startSpeechRecognition(false,"my");},350);
                         }else{
                             if(webView!=null)webView.evaluateJavascript("window.PhawWakeWordDetected&&window.PhawWakeWordDetected()",null);
                             sendSpeechResult(command);
