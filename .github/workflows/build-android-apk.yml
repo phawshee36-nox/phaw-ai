@@ -513,7 +513,7 @@ jobs:
               "LiteRT-LM Android runtime dependency": "com.google.ai.edge.litertlm:litertlm-android:0.18.0" in gradle,
               "Android minSdk 24 for LiteRT-LM": "minSdk 24" in gradle,
               "Qwen3 offline model source": "Qwen3-0.6B.litertlm" in kotlin,
-              "Model SHA-256 verification": "c5f39b419192678c6e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108" in kotlin,
+              "Model SHA-256 verification": "c5f39b419192678c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108" in kotlin,
               "Model downloaded outside APK": "appContext.filesDir" in kotlin and ".litertlm" in kotlin,
               "CPU local inference": "Backend.CPU()" in kotlin and "sendMessage(fullPrompt)" in kotlin,
               "Native offline bridge": "downloadOfflineModel" in activity and "sendOfflineMessage" in activity,
