@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
             try{startActivityForResult(Intent.createChooser(intent,"Phaw AI အတွက် ဖိုင်ရွေးပါ"),REQUEST_IMAGE);}catch(Exception e){fileChooserCallback=null;callback.onReceiveValue(null);return false;}return true;
         }});
         setContentView(webView);
-        if(savedInstanceState==null)webView.loadUrl("https://phaw-ai-v18-preview.onrender.com/");else webView.restoreState(savedInstanceState);
+        if(savedInstanceState==null)webView.loadUrl(getString(R.string.phaw_web_url));else webView.restoreState(savedInstanceState);
         if(Build.VERSION.SDK_INT>=33)registerReceiver(screenResultReceiver,new IntentFilter(ScreenCaptureService.ACTION_RESULT),Context.RECEIVER_NOT_EXPORTED);else registerReceiver(screenResultReceiver,new IntentFilter(ScreenCaptureService.ACTION_RESULT));
         receiverRegistered=true;
         handleAction(getIntent());
