@@ -564,7 +564,7 @@ jobs:
           import { readFile } from "node:fs/promises";
           import vm from "node:vm";
           const html = await readFile("index.html", "utf8");
-          const match = html.match(/async function readDocumentFile\\(file\\)\\s*\\{[\\s\\S]*?\\n\\}/);
+          const match = html.match(/async function readDocumentFile\(file\)\s*\{[\s\S]*?\n\}/);
           assert.ok(match, "document parser function must exist");
           const readDocumentFile = vm.runInNewContext(match[0] + "; readDocumentFile", {});
           const makeFile = (name, value) => ({name, size: Buffer.byteLength(value), text: async () => value});
