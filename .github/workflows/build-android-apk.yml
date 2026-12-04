@@ -583,6 +583,32 @@ jobs:
           console.log("PASS: TXT/CSV/JSON extraction, unsupported type rejection, 8MB limit, empty-file rejection and 24k-character cap.");
           JS
 
+      - name: Test explicit and Burmese-aware long-term memory retrieval
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { readFile } from "node:fs/promises";
+          import vm from "node:vm";
+          const html = await readFile("index.html", "utf8");
+          const start = html.indexOf("function extractExplicitMemory(text){");
+          const end = html.indexOf("document.getElementById('memorySearch')", start);
+          assert.ok(start >= 0 && end > start, "memory functions must exist");
+          const source = html.slice(start, end);
+          const sandbox = {state:{memories:[
+            {text:"အသုံးပြုသူ၏ အမည်မှာ Nox ဖြစ်သည်",date:10},
+            {text:"Phaw AI တွင် မြန်မာနှင့် စကောကရင် ဘာသာစကားလိုအပ်သည်",date:20},
+            {text:"ရေရှည်မှတ်ဉာဏ်ကို အရေးကြီးဆုံးထားရန်",date:30}
+          ]}};
+          vm.runInNewContext(source + "; globalThis.api={extractExplicitMemory,retrieveRelevantMemories};", sandbox);
+          const api = sandbox.api;
+          assert.equal(api.extractExplicitMemory("မှတ်ထားပေးပါ ငါ့နာမည် Nox"), "ငါ့နာမည် Nox");
+          assert.equal(api.extractExplicitMemory("ငါက Nox ပါ မှတ်ထားပေးပါ"), "ငါက Nox ပါ");
+          const recalled = api.retrieveRelevantMemories("ငါ့နာမည်က ဘာလဲ");
+          assert.ok(recalled.some(x => x.includes("Nox")), "Burmese query should recall the matching name memory");
+          assert.ok(api.retrieveRelevantMemories("မဆိုင်သော မေးခွန်း").length > 0, "recent memories should remain available as fallback context");
+          console.log("PASS: Burmese remember phrases, Burmese character-bigram retrieval, and recent-memory fallback.");
+          JS
+
       - name: Install and launch preview APK in Android emulator
         timeout-minutes: 15
         env:
