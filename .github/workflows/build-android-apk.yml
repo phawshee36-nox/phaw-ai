@@ -674,28 +674,18 @@ jobs:
             adb install -r android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk
             adb install -r android-app/app/build/outputs/apk/production/debug/app-production-debug.apk
             adb logcat -c
-            adb shell am start -n com.phaw.ai.preview/.MainActivity || { echo "Preview activity failed to start"; adb logcat -d -v time | tail -n 250; exit 1; }
+            adb shell am start -n com.phaw.ai.preview/com.phaw.ai.MainActivity || { echo "Preview activity failed to start"; adb logcat -d -v time | tail -n 250; exit 1; }
             sleep 10
-            if ! adb shell pidof com.phaw.ai.preview; then
-              echo "Preview process did not stay alive; Android diagnostics follow:"
-              adb shell dumpsys activity activities | tail -n 100
-              adb logcat -d -v time | tail -n 250
-              exit 1
-            fi
-            adb shell dumpsys activity activities | grep -E "ResumedActivity|mResumedActivity" | grep -q "com.phaw.ai.preview"
-            if adb logcat -d | grep -E "FATAL EXCEPTION|Process: com.phaw.ai.preview"; then echo "Preview app crashed during emulator launch"; exit 1; fi
+            adb shell pidof com.phaw.ai.preview >/dev/null || { echo "Preview process did not stay alive"; adb shell dumpsys activity activities | tail -n 100; adb logcat -d -v time | tail -n 250; exit 1; }
+            adb shell dumpsys activity activities | grep -E "ResumedActivity|mResumedActivity" | grep -q "com.phaw.ai.preview" || { echo "Preview activity is not resumed"; adb logcat -d -v time | tail -n 250; exit 1; }
+            adb logcat -d | grep -E "FATAL EXCEPTION|Process: com.phaw.ai.preview" >/dev/null && { echo "Preview app crashed during emulator launch"; exit 1; } || true
             adb shell am force-stop com.phaw.ai.preview
             adb logcat -c
-            adb shell am start -n com.phaw.ai/.MainActivity || { echo "Production activity failed to start"; adb logcat -d -v time | tail -n 300; exit 1; }
+            adb shell am start -n com.phaw.ai/com.phaw.ai.MainActivity || { echo "Production activity failed to start"; adb logcat -d -v time | tail -n 300; exit 1; }
             sleep 12
-            if ! adb shell pidof com.phaw.ai; then
-              echo "Production process did not stay alive; Android diagnostics follow:"
-              adb shell dumpsys activity activities | tail -n 100
-              adb logcat -d -v time | tail -n 300
-              exit 1
-            fi
-            adb shell dumpsys activity activities | grep -E "ResumedActivity|mResumedActivity" | grep -q "com.phaw.ai"
-            if adb logcat -d | grep -E "FATAL EXCEPTION|Process: com.phaw.ai"; then echo "Production app crashed during emulator launch"; exit 1; fi
+            adb shell pidof com.phaw.ai >/dev/null || { echo "Production process did not stay alive"; adb shell dumpsys activity activities | tail -n 100; adb logcat -d -v time | tail -n 300; exit 1; }
+            adb shell dumpsys activity activities | grep -E "ResumedActivity|mResumedActivity" | grep -q "com.phaw.ai" || { echo "Production activity is not resumed"; adb logcat -d -v time | tail -n 300; exit 1; }
+            adb logcat -d | grep -E "FATAL EXCEPTION|Process: com.phaw.ai" >/dev/null && { echo "Production app crashed during emulator launch"; exit 1; } || true
             echo "Production and Preview APKs installed and launched successfully in Android emulator."
 
       - name: Upload installable APK
