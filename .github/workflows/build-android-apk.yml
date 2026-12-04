@@ -557,6 +557,32 @@ jobs:
           print("PASS: voice language is initialized before use and sent to Whisper.")
           PY
 
+      - name: Exercise document upload parser with real file payloads
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { readFile } from "node:fs/promises";
+          import vm from "node:vm";
+          const html = await readFile("index.html", "utf8");
+          const match = html.match(/async function readDocumentFile\\(file\\)\\s*\\{[\\s\\S]*?\\n\\}/);
+          assert.ok(match, "document parser function must exist");
+          const readDocumentFile = vm.runInNewContext(match[0] + "; readDocumentFile", {});
+          const makeFile = (name, value) => ({name, size: Buffer.byteLength(value), text: async () => value});
+          const txt = await readDocumentFile(makeFile("sample.txt", "Phaw AI document upload test"));
+          assert.equal(txt.name, "sample.txt");
+          assert.equal(txt.text, "Phaw AI document upload test");
+          const csv = await readDocumentFile(makeFile("sample.csv", "name,value\\nPhaw,1"));
+          assert.match(csv.text, /Phaw,1/);
+          const json = await readDocumentFile(makeFile("sample.json", '{"ok":true}'));
+          assert.equal(json.text, '{"ok":true}');
+          await assert.rejects(() => readDocumentFile(makeFile("sample.exe", "blocked")), /ရွေးပါ/);
+          await assert.rejects(() => readDocumentFile({name:"large.txt",size:8*1024*1024+1,text:async()=>"x"}), /8MB/);
+          await assert.rejects(() => readDocumentFile(makeFile("empty.txt", "  ")), /စာသား/);
+          const long = await readDocumentFile(makeFile("long.txt", "x".repeat(25000)));
+          assert.ok(long.text.length <= 24100);
+          console.log("PASS: TXT/CSV/JSON extraction, unsupported type rejection, 8MB limit, empty-file rejection and 24k-character cap.");
+          JS
+
       - name: Install and launch preview APK in Android emulator
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
@@ -574,10 +600,7 @@ jobs:
             sleep 8
             adb shell pidof com.phaw.ai.preview
             adb shell dumpsys activity activities | grep -E "ResumedActivity|mResumedActivity" | grep -q "com.phaw.ai.preview"
-            if adb logcat -d | grep -E "FATAL EXCEPTION|Process: com.phaw.ai.preview"; then
-              echo "Preview app crashed during emulator launch"
-              exit 1
-            fi
+            if adb logcat -d | grep -E "FATAL EXCEPTION|Process: com.phaw.ai.preview"; then echo "Preview app crashed during emulator launch"; exit 1; fi
             echo "Preview APK installed and launched successfully in Android emulator."
 
       - name: Upload installable APK
