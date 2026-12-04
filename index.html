@@ -687,13 +687,13 @@ async function startCloudVoice(){
    const button=document.getElementById('micBtn');button.innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6"/></svg>';button.disabled=true;
    try{
     const blob=new Blob(cloudChunks,{type:cloudRecorder?.mimeType||'audio/webm'});cloudRecorder=null;cloudChunks=[];
+    const voiceLanguage=document.getElementById('voiceLanguageSelect')?.value||'auto';
     if(blob.size<1000)throw new Error('အသံဖမ်းချိန်တိုနေပါတယ်။ ထပ်ပြောပါ။');
     if(blob.size>5*1024*1024)throw new Error('အသံဖိုင် ၅ MB ထက်ကြီးနေပါတယ်။ ပိုတိုအောင် ပြောပါ။');
     setVoiceStatus(voiceLanguage==='my'?'မြန်မာအသံကို Cloud AI ဖြင့် စာသားပြောင်းနေသည်...':voiceLanguage==='en'?'English အသံကို Cloud AI ဖြင့် စာသားပြောင်းနေသည်...':'အသံကို Cloud AI ဖြင့် စာသားပြောင်းနေသည်...');
     setVoiceStatus('အသံဖိုင်ကို ကြည်လင်သော WAV ပုံစံသို့ ပြောင်းနေသည်...');
     const audio=await convertVoiceToWavBase64(blob);
     if(!audio)throw new Error('WAV အသံဖိုင် ပြောင်းမရပါ။');
-    const voiceLanguage=document.getElementById('voiceLanguageSelect')?.value||'auto';
     const result=await workerPost({action:'speech:transcribe',audio,language:voiceLanguage});
     const input=document.getElementById('chatInput');input.value=result.text;
     setVoiceStatus('အသံကို စာသားပြောင်းပြီးပါပြီ။ Phaw ဆီ ပို့နေသည်...');
