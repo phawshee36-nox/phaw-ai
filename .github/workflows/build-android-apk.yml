@@ -558,6 +558,41 @@ jobs:
           print("PASS: voice language is initialized before use and sent to Whisper.")
           PY
 
+      - name: Install PDF parser test dependencies
+        run: npm install --no-save --no-package-lock pdfjs-dist@3.11.174 pdfkit@0.13.0
+
+      - name: Exercise real PDF extraction with PDF.js
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { readFile } from "node:fs/promises";
+          import vm from "node:vm";
+          import { createRequire } from "node:module";
+          const require = createRequire(import.meta.url);
+          const PDFDocument = require("pdfkit");
+          const pdfjsLib = require("pdfjs-dist/legacy/build/pdf.js");
+          const html = await readFile("index.html", "utf8");
+          const start = html.indexOf("async function extractPdfText(file){");
+          const end = html.indexOf("async function readDocumentFile(file){", start);
+          assert.ok(start >= 0 && end > start, "real PDF extraction function must exist");
+          const source = html.slice(start, end);
+          const sandbox = { window: { pdfjsLib }, pdfjsLib, Uint8Array };
+          vm.runInNewContext(source + "; globalThis.extract=extractPdfText;", sandbox);
+          const doc = new PDFDocument({ margin: 50 });
+          const chunks = [];
+          doc.on("data", chunk => chunks.push(chunk));
+          const finished = new Promise((resolve, reject) => { doc.on("end", resolve); doc.on("error", reject); });
+          doc.fontSize(14).text("Phaw AI PDF extraction integration test");
+          doc.text("မြန်မာစာ PDF စမ်းသပ်မှု");
+          doc.end();
+          await finished;
+          const bytes = Buffer.concat(chunks);
+          const extracted = await sandbox.extract({ arrayBuffer: async () => bytes });
+          assert.match(extracted, /Phaw AI PDF extraction integration test/);
+          assert.match(extracted, /မြန်မာစာ PDF စမ်းသပ်မှု/);
+          console.log("PASS: PDF.js opened a generated PDF and extracted its actual text layer.");
+          JS
+
       - name: Exercise document upload parser with real file payloads
         run: |
           node --input-type=module <<'JS'
@@ -624,13 +659,19 @@ jobs:
           disable-animations: true
           script: |
             adb install -r android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk
+            adb install -r android-app/app/build/outputs/apk/production/debug/app-production-debug.apk
             adb logcat -c
             adb shell monkey -p com.phaw.ai.preview 1
             sleep 8
             adb shell pidof com.phaw.ai.preview
             adb shell dumpsys activity activities | grep -E "ResumedActivity|mResumedActivity" | grep -q "com.phaw.ai.preview"
             if adb logcat -d | grep -E "FATAL EXCEPTION|Process: com.phaw.ai.preview"; then echo "Preview app crashed during emulator launch"; exit 1; fi
-            echo "Preview APK installed and launched successfully in Android emulator."
+            adb shell monkey -p com.phaw.ai 1
+            sleep 8
+            adb shell pidof com.phaw.ai
+            adb shell dumpsys activity activities | grep -E "ResumedActivity|mResumedActivity" | grep -q "com.phaw.ai"
+            if adb logcat -d | grep -E "FATAL EXCEPTION|Process: com.phaw.ai"; then echo "Production app crashed during emulator launch"; exit 1; fi
+            echo "Production and Preview APKs installed and launched successfully in Android emulator."
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
