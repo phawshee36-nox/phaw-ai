@@ -674,7 +674,7 @@ jobs:
             adb install -r android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk
             adb install -r android-app/app/build/outputs/apk/production/debug/app-production-debug.apk
             adb logcat -c
-            adb shell am start -W -n com.phaw.ai.preview/.MainActivity
+            adb shell am start -n com.phaw.ai.preview/.MainActivity || { echo "Preview activity failed to start"; adb logcat -d -v time | tail -n 250; exit 1; }
             sleep 10
             if ! adb shell pidof com.phaw.ai.preview; then
               echo "Preview process did not stay alive; Android diagnostics follow:"
@@ -686,7 +686,7 @@ jobs:
             if adb logcat -d | grep -E "FATAL EXCEPTION|Process: com.phaw.ai.preview"; then echo "Preview app crashed during emulator launch"; exit 1; fi
             adb shell am force-stop com.phaw.ai.preview
             adb logcat -c
-            adb shell am start -W -n com.phaw.ai/.MainActivity
+            adb shell am start -n com.phaw.ai/.MainActivity || { echo "Production activity failed to start"; adb logcat -d -v time | tail -n 300; exit 1; }
             sleep 12
             if ! adb shell pidof com.phaw.ai; then
               echo "Production process did not stay alive; Android diagnostics follow:"
