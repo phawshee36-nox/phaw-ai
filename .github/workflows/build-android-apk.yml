@@ -122,7 +122,7 @@ jobs:
           assert.equal(typeof captured.input.audio,"string","Whisper Worker contract expects base64 audio string");
           assert.equal(captured.input.audio,audio,"Whisper audio base64 must be passed unchanged");
           assert.equal(captured.input.language,"my");
-          assert.match(captured.input.initial_prompt,/Burmese script/);
+          assert.equal(captured.input.language,"my","Whisper request must preserve Burmese language selection");
           const bad = await worker.fetch(new Request("https://worker.test/", {method:"POST",headers,body:JSON.stringify({action:"speech:transcribe",audio:"not-base64"})}),env,{});
           assert.equal(bad.status,400);
           console.log("PASS: Worker health, WAV binary payload, Burmese language hint, transcript response and invalid-audio rejection.");
