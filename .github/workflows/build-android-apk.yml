@@ -498,7 +498,7 @@ jobs:
               "Worker reports base64 speech input": 'speechInput:"base64"' in worker,
               "Online assistant has cautious S'gaw Karen guidance": "S'gaw Karen" in worker,
               "Burmese Whisper language hint": 'whisperInput.language=requestedLanguage' in worker and 'requestedLanguage==="my"' in worker,
-              "Burmese transcript prompt": "Write the transcript in Burmese script" in worker,
+              "Burmese transcript is returned as text": "text:transcript" in worker and "language:result?.transcription_info?.language" in worker,
               "Voice language selector": 'id="voiceLanguageSelect"' in html,
               "Voice request sends selected language": "language:voiceLanguage" in html,
               "English option available": '<option value="en">English</option>' in html,
