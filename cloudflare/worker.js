@@ -32,7 +32,6 @@ export default { async fetch(request, env) {
    const requestedLanguage=typeof body.language==="string"?body.language:"auto";
    if(requestedLanguage==="my"||requestedLanguage==="en"){
     whisperInput.language=requestedLanguage;
-    if(requestedLanguage==="my")whisperInput.initial_prompt="The speaker is speaking Burmese (Myanmar language). Write the transcript in Burmese script. Preserve English words and names when spoken.";
    }
    const result=await env.AI.run("@cf/openai/whisper-large-v3-turbo",whisperInput);
    const transcript=typeof result?.text==="string"?result.text.trim():"";
