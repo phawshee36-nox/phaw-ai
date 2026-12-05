@@ -347,7 +347,7 @@ jobs:
           checks = {
               "Base64 audio decoded to bytes": "Uint8Array.from(atob(audio)" in worker,
               "Whisper receives documented audio object": 'whisperInput={audio}' in worker,
-              "Burmese language hint retained": "whisperInput.initial_prompt" in worker and 'whisperInput.language=requestedLanguage' in worker,
+              "Burmese language hint retained": 'whisperInput.language=requestedLanguage' in worker and 'requestedLanguage==="my"' in worker,
               "Whisper large-v3-turbo selected": '@cf/openai/whisper-large-v3-turbo' in worker,
           }
           for name, ok in checks.items():
