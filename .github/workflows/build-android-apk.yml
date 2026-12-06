@@ -462,7 +462,11 @@ jobs:
               "Missing Burmese voice data reported": "မြန်မာ TTS voice data မရှိသေးပါ" in java,
               "Native TTS data installer": "ACTION_INSTALL_TTS_DATA" in java,
               "TTS status bridge": "getBurmeseTtsStatus" in java and "PhawTtsStatus" in html,
+              "TTS availability is exposed to WebView": "isBurmeseTtsAvailable" in java and "isBurmeseTtsAvailable" in html,
+              "Unsupported Burmese TTS does not silently fall back to another language": "textToSpeech.setLanguage(Locale.getDefault())" not in java,
+              "TTS reports missing Burmese voice data": "မြန်မာ TTS အသံဒေတာ မရှိသေးပါ" in html,
               "TTS data control visible": 'id="installBurmeseTtsData"' in html,
+              "Cloud STT failure falls back to Android speech recognition": "startNativeSpeechFallback('Cloud အသံပြောင်းစနစ် မအောင်မြင်ပါ" in html,
           }
           for name, ok in checks.items():
               print(("PASS" if ok else "FAIL") + ": " + name)
