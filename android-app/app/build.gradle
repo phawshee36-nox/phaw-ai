@@ -1,16 +1,45 @@
 plugins {
     id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
 }
 
 android {
     namespace 'com.phaw.ai'
     compileSdk 35
 
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
     defaultConfig {
         applicationId 'com.phaw.ai'
-        minSdk 23
+        minSdk 24
         targetSdk 35
-        versionCode 8
-        versionName '1.7'
+        versionCode 9
+        versionName '1.8'
+        resValue 'string', 'app_name', 'Phaw AI'
+        resValue 'string', 'phaw_web_url', 'https://phaw-ai.onrender.com/'
     }
+
+    flavorDimensions "channel"
+    productFlavors {
+        production {
+            dimension "channel"
+        }
+        preview {
+            dimension "channel"
+            applicationIdSuffix ".preview"
+            versionNameSuffix "-preview"
+            resValue "string", "app_name", "Phaw AI Preview"
+            resValue "string", "phaw_web_url", "https://phaw-ai-v18-preview.onrender.com/"
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.18.0'
 }

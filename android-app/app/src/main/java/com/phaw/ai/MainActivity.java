@@ -41,6 +41,10 @@ public class MainActivity extends Activity {
     private TextToSpeech textToSpeech;
     private ValueCallback<Uri[]> fileChooserCallback;
     private MediaProjectionManager projectionManager;
+    private OfflineModelManager offlineModelManager;
+    private volatile String burmeseTtsStatus="မြန်မာ TTS စစ်ဆေးနေသည်...";
+    private volatile boolean burmeseTtsAvailable=false;
+    private String pendingSpeechLanguage="auto";
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final ExecutorService network=Executors.newSingleThreadExecutor();
     private final BroadcastReceiver screenResultReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){screenCapturePending=false;String answer=intent.getStringExtra("answer");showScreenAnswer(answer==null?"Screen အဖြေမရရှိပါ။":answer);}};
@@ -49,11 +53,16 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle savedInstanceState){
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(Color.rgb(23,17,31));getWindow().setNavigationBarColor(Color.rgb(16,13,22));
-        textToSpeech=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&textToSpeech!=null){int r=textToSpeech.setLanguage(Locale.forLanguageTag("my-MM"));if(r==TextToSpeech.LANG_MISSING_DATA||r==TextToSpeech.LANG_NOT_SUPPORTED)textToSpeech.setLanguage(Locale.getDefault());}});
+        textToSpeech=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&textToSpeech!=null){int r=textToSpeech.setLanguage(Locale.forLanguageTag("my-MM"));burmeseTtsAvailable=r>=TextToSpeech.LANG_AVAILABLE;if(!burmeseTtsAvailable){burmeseTtsStatus="မြန်မာ TTS voice data မရှိသေးပါ။ TTS အသံဒေတာ ထည့်သွင်းပါ။";}else{burmeseTtsStatus="မြန်မာ TTS language ကို အသုံးပြုနိုင်သည်။ အသံသဘာဝကျမှုကို လက်တွေ့စမ်းသပ်ရန်လိုသည်။";}if(webView!=null)webView.post(()->webView.evaluateJavascript("window.PhawTtsStatus&&window.PhawTtsStatus("+JSONObject.quote(burmeseTtsStatus)+")",null));}else{burmeseTtsStatus="Android TTS service မစတင်နိုင်ပါ။";}});
         webView=new WebView(this);webView.setBackgroundColor(Color.rgb(16,13,22));
         WebSettings settings=webView.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setDatabaseEnabled(true);settings.setLoadsImagesAutomatically(true);settings.setMediaPlaybackRequiresUserGesture(false);settings.setSupportZoom(false);settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);
         webView.addJavascriptInterface(new NativeBridge(),"PhawNative");
-        webView.setWebViewClient(new WebViewClient(){@Override public void onPageFinished(WebView view,String url){super.onPageFinished(view,url);webPageReady=true;runPendingNativeVoice();}@Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){Uri uri=request.getUrl();if("phaw-ai.onrender.com".equalsIgnoreCase(uri.getHost())&&"https".equalsIgnoreCase(uri.getScheme()))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception ignored){}return true;}});
+        offlineModelManager=new OfflineModelManager(this,new OfflineModelManager.Listener(){
+            @Override public void onStatus(String message){if(webView!=null)webView.evaluateJavascript("window.PhawOfflineStatus&&window.PhawOfflineStatus("+JSONObject.quote(message)+")",null);}
+            @Override public void onAnswer(String message){if(webView!=null)webView.evaluateJavascript("window.PhawOfflineAnswer&&window.PhawOfflineAnswer("+JSONObject.quote(message)+")",null);}
+        });
+        if(offlineModelManager.isModelDownloaded())offlineModelManager.downloadAndLoad();
+        webView.setWebViewClient(new WebViewClient(){@Override public void onPageFinished(WebView view,String url){super.onPageFinished(view,url);webPageReady=true;view.evaluateJavascript("window.PhawTtsStatus&&window.PhawTtsStatus("+JSONObject.quote(burmeseTtsStatus)+")",null);if(offlineModelManager!=null&&!offlineModelManager.isModelDownloaded())view.evaluateJavascript("window.PhawOfflineStatus&&window.PhawOfflineStatus("+JSONObject.quote("Offline AI မော်ဒယ်ကို တစ်ကြိမ်ဒေါင်းလုဒ်လုပ်ရန် လိုအပ်သည်။")+ ")",null);runPendingNativeVoice();}@Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){Uri uri=request.getUrl();if(("phaw-ai.onrender.com".equalsIgnoreCase(uri.getHost())||"phaw-ai-v18-preview.onrender.com".equalsIgnoreCase(uri.getHost()))&&"https".equalsIgnoreCase(uri.getScheme()))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception ignored){}return true;}});
         webView.setWebChromeClient(new WebChromeClient(){@Override public void onPermissionRequest(PermissionRequest request){runOnUiThread(()->{boolean audio=false;for(String resource:request.getResources())if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource))audio=true;if(!audio){request.deny();return;}if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});}else{if(pendingMediaPermission!=null)pendingMediaPermission.deny();pendingMediaPermission=request;requestAudioPermission();}});}@Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){
             if(fileChooserCallback!=null)fileChooserCallback.onReceiveValue(null);fileChooserCallback=callback;
             Intent intent=new Intent(Intent.ACTION_GET_CONTENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("*/*");String[] accepted=params.getAcceptTypes();
@@ -61,7 +70,7 @@ public class MainActivity extends Activity {
             try{startActivityForResult(Intent.createChooser(intent,"Phaw AI အတွက် ဖိုင်ရွေးပါ"),REQUEST_IMAGE);}catch(Exception e){fileChooserCallback=null;callback.onReceiveValue(null);return false;}return true;
         }});
         setContentView(webView);
-        if(savedInstanceState==null)webView.loadUrl("https://phaw-ai.onrender.com/");else webView.restoreState(savedInstanceState);
+        if(savedInstanceState==null)webView.loadUrl(getString(R.string.phaw_web_url));else webView.restoreState(savedInstanceState);
         if(Build.VERSION.SDK_INT>=33)registerReceiver(screenResultReceiver,new IntentFilter(ScreenCaptureService.ACTION_RESULT),Context.RECEIVER_NOT_EXPORTED);else registerReceiver(screenResultReceiver,new IntentFilter(ScreenCaptureService.ACTION_RESULT));
         receiverRegistered=true;
         handleAction(getIntent());
@@ -70,10 +79,18 @@ public class MainActivity extends Activity {
     private void handleAction(Intent intent){if(intent==null)return;String action=intent.getAction();if("com.phaw.ai.SHARE_SCREEN_ONCE".equals(action)){intent.setAction(null);startScreenShareConsent();}else if("com.phaw.ai.REQUEST_MIC_PERMISSION".equals(action)){intent.setAction(null);requestAudioPermission();}else if("com.phaw.ai.START_VOICE_CHAT".equals(action)){intent.setAction(null);startVoiceAfterLoad=true;runPendingNativeVoice();}}
     private void runPendingNativeVoice(){if(startVoiceAfterLoad&&webPageReady&&webView!=null){startVoiceAfterLoad=false;webView.evaluateJavascript("window.startNativeVoiceFromAssistant && window.startNativeVoiceFromAssistant()",null);}}
     private class NativeBridge{
-        @JavascriptInterface public void startListening(){runOnUiThread(()->{if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestAudioPermission();else beginSpeechRecognition();});}
-        @JavascriptInterface public void speakText(String text){runOnUiThread(()->{if(textToSpeech!=null&&text!=null&&!text.trim().isEmpty())textToSpeech.speak(text,TextToSpeech.QUEUE_FLUSH,null,"phaw-answer");});}
+        @JavascriptInterface public void startListening(String language){runOnUiThread(()->{pendingSpeechLanguage="en".equals(language)?"en":"my".equals(language)?"my":"auto";if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestAudioPermission();else beginSpeechRecognition(pendingSpeechLanguage);});}
+        @JavascriptInterface public void speakText(String text){runOnUiThread(()->{if(!burmeseTtsAvailable){if(webView!=null)webView.evaluateJavascript("window.PhawTtsStatus&&window.PhawTtsStatus("+JSONObject.quote(burmeseTtsStatus)+")",null);return;}if(textToSpeech!=null&&text!=null&&!text.trim().isEmpty())textToSpeech.speak(text,TextToSpeech.QUEUE_FLUSH,null,"phaw-answer");});}
+        @JavascriptInterface public boolean isBurmeseTtsAvailable(){return burmeseTtsAvailable;}
         @JavascriptInterface public void stopSpeaking(){runOnUiThread(()->{if(textToSpeech!=null)textToSpeech.stop();});}
         @JavascriptInterface public void stopListening(){runOnUiThread(()->stopSpeechRecognizer());}
+        @JavascriptInterface public void downloadOfflineModel(){if(offlineModelManager!=null)offlineModelManager.downloadAndLoad();}
+        @JavascriptInterface public void sendOfflineMessage(String text,String contextJson){if(offlineModelManager!=null)offlineModelManager.send(text==null?"":text,contextJson);}
+        @JavascriptInterface public boolean isOfflineModelDownloaded(){return offlineModelManager!=null&&offlineModelManager.isModelDownloaded();}
+        @JavascriptInterface public String getBurmeseTtsStatus(){return burmeseTtsStatus;}
+        @JavascriptInterface public void installBurmeseTtsData(){try{startActivity(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA));}catch(Exception error){burmeseTtsStatus="TTS language data screen ဖွင့်မရပါ။";}}
+        // Version 1.8: invoke the Android system consent prompt before any screen capture.
+        @JavascriptInterface public void requestScreenCapture(){runOnUiThread(()->startScreenShareConsent());}
         @JavascriptInterface public void setWakeWordEnabled(boolean enabled){runOnUiThread(()->{wakeWordEnabled=enabled;if(!enabled){stopSpeechRecognizer();notifyWakeState(false,"Hey Phaw နားထောင်စနစ် ပိတ်ထားသည်။");return;}if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){pendingWakePermission=true;notifyWakeState(false,"မိုက်ခရိုဖုန်းခွင့်ပြုချက် တောင်းနေသည်...");requestAudioPermission();}else{notifyWakeState(true,"Hey Phaw ဖွင့်ထားသည်။ App ဖွင့်ထားချိန်မှာသာ နားထောင်မည်။");if(activityResumed)startWakeWordListening();}});}
         @JavascriptInterface public void performDeviceAction(String action,String payload){runOnUiThread(()->confirmDeviceAction(action,payload));}
     }
@@ -154,12 +171,12 @@ public class MainActivity extends Activity {
         runOnUiThread(()->{Toast.makeText(this,message,Toast.LENGTH_SHORT).show();if(webView!=null)webView.evaluateJavascript("window.PhawDeviceActionResult&&window.PhawDeviceActionResult("+JSONObject.quote(message)+")",null);});
     }
     private void requestAudioPermission(){if(Build.VERSION.SDK_INT>=23&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQUEST_AUDIO);}
-    private void beginSpeechRecognition(){startSpeechRecognition(false);}
+    private void beginSpeechRecognition(String language){startSpeechRecognition(false,language);}
     private void startWakeWordListening(){
         if(!wakeWordEnabled||!activityResumed||checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)return;
-        startSpeechRecognition(true);
+        startSpeechRecognition(true,"my");
     }
-    private void startSpeechRecognition(boolean wakeMode){
+    private void startSpeechRecognition(boolean wakeMode,String language){
         if(!SpeechRecognizer.isRecognitionAvailable(this)){
             if(wakeMode){wakeWordEnabled=false;notifyWakeState(false,"ဒီဖုန်းမှာ Speech Recognition ဝန်ဆောင်မှု မရှိပါ။ Hey Phaw ကို ဖွင့်မရပါ။");}
             else sendSpeechError("ဒီဖုန်းမှာ Speech Recognition ဝန်ဆောင်မှု မရှိသေးပါ။ Google Speech Services ကို စစ်ဆေးပါ။");
@@ -191,7 +208,7 @@ public class MainActivity extends Activity {
                         String command=removeWakePhrase(spoken);
                         if(command.isEmpty()){
                             if(webView!=null)webView.evaluateJavascript("window.PhawWakeWordDetected&&window.PhawWakeWordDetected()",null);
-                            handler.postDelayed(()->{if(wakeWordEnabled&&activityResumed)startSpeechRecognition(false);},350);
+                            handler.postDelayed(()->{if(wakeWordEnabled&&activityResumed)startSpeechRecognition(false,"my");},350);
                         }else{
                             if(webView!=null)webView.evaluateJavascript("window.PhawWakeWordDetected&&window.PhawWakeWordDetected()",null);
                             sendSpeechResult(command);
@@ -208,8 +225,8 @@ public class MainActivity extends Activity {
         });
         Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"my-MM");
-        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,"my-MM");
+        String recognitionLocale="my".equals(language)?"my-MM":"en".equals(language)?"en-US":null;
+        if(recognitionLocale!=null){i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,recognitionLocale);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,recognitionLocale);}
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,false);
         try{speechRecognizer.startListening(i);}
@@ -232,7 +249,7 @@ public class MainActivity extends Activity {
         if(speechRecognizer!=null){try{speechRecognizer.cancel();speechRecognizer.destroy();}catch(Exception ignored){}speechRecognizer=null;}
     }
     private void sendSpeechError(String message){runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.PhawNativeSpeechError("+JSONObject.quote(message)+")",null);});}
-    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==REQUEST_CAMERA){if(grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)setFlashlight(pendingTorchAction);else notifyDeviceAction("Flashlight အတွက် Camera ခွင့်ပြုချက် မရပါ။");return;}if(requestCode==REQUEST_AUDIO){boolean granted=grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED;if(pendingMediaPermission!=null){PermissionRequest pending=pendingMediaPermission;pendingMediaPermission=null;if(granted)pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pending.deny();}else if(pendingWakePermission){pendingWakePermission=false;if(granted){notifyWakeState(true,"Hey Phaw ဖွင့်ထားသည်။ App ဖွင့်ထားချိန်မှာသာ နားထောင်မည်။");if(activityResumed)startWakeWordListening();}else{wakeWordEnabled=false;notifyWakeState(false,"မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရသေးပါ။");}}else if(granted)beginSpeechRecognition();else sendSpeechError("မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရသေးပါ။");}}
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==REQUEST_CAMERA){if(grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)setFlashlight(pendingTorchAction);else notifyDeviceAction("Flashlight အတွက် Camera ခွင့်ပြုချက် မရပါ။");return;}if(requestCode==REQUEST_AUDIO){boolean granted=grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED;if(pendingMediaPermission!=null){PermissionRequest pending=pendingMediaPermission;pendingMediaPermission=null;if(granted)pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pending.deny();}else if(pendingWakePermission){pendingWakePermission=false;if(granted){notifyWakeState(true,"Hey Phaw ဖွင့်ထားသည်။ App ဖွင့်ထားချိန်မှာသာ နားထောင်မည်။");if(activityResumed)startWakeWordListening();}else{wakeWordEnabled=false;notifyWakeState(false,"မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရသေးပါ။");}}else if(granted)beginSpeechRecognition(pendingSpeechLanguage);else sendSpeechError("မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရသေးပါ။");}}
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
         if(requestCode==REQUEST_IMAGE&&fileChooserCallback!=null){Uri[] result=null;if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null)result=new Uri[]{data.getData()};fileChooserCallback.onReceiveValue(result);fileChooserCallback=null;return;}
@@ -243,10 +260,10 @@ public class MainActivity extends Activity {
         projectionManager=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);
         new AlertDialog.Builder(this).setTitle("Phaw ကို မျက်နှာပြင်ပြမယ်").setMessage("လက်ရှိမြင်နေရတဲ့ Screen ကို တစ်ကြိမ်တည်း ဖမ်းယူပြီး Phaw ဆီ ပို့ပါမယ်။ Password၊ ကိုယ်ရေးကိုယ်တာအချက်အလက်တွေ မြင်နေရရင် အရင်ပိတ်ပါ။ Android ရဲ့ Screen sharing ခွင့်ပြုချက်ကို သင်ကိုယ်တိုင် အတည်ပြုရပါမယ်။").setNegativeButton("မလုပ်တော့",null).setPositiveButton("ဆက်လုပ်မယ်",(d,w)->startActivityForResult(projectionManager.createScreenCaptureIntent(),REQUEST_SCREEN_CAPTURE)).show();
     }
-    private void showScreenAnswer(String answer){runOnUiThread(()->{new AlertDialog.Builder(this).setTitle("Phaw AI — Screen အဖြေ").setMessage(answer).setPositiveButton("ပိတ်",null).show();if(textToSpeech!=null)textToSpeech.speak(answer,TextToSpeech.QUEUE_FLUSH,null,"phaw-screen-answer");});}
+    private void showScreenAnswer(String answer){runOnUiThread(()->{if(webView!=null&&webPageReady){webView.evaluateJavascript("window.PhawScreenCaptureResult&&window.PhawScreenCaptureResult("+JSONObject.quote(answer)+")",null);}else{new AlertDialog.Builder(this).setTitle("Phaw AI — Screen အဖြေ").setMessage(answer).setPositiveButton("ပိတ်",null).show();if(textToSpeech!=null)textToSpeech.speak(answer,TextToSpeech.QUEUE_FLUSH,null,"phaw-screen-answer");}});}
     @Override protected void onResume(){super.onResume();activityResumed=true;if(wakeWordEnabled)startWakeWordListening();if(Build.VERSION.SDK_INT>=23&&Settings.canDrawOverlays(this)){Intent i=new Intent(this,FloatingAssistantService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}else if(!overlayPromptShown){overlayPromptShown=true;new AlertDialog.Builder(this).setTitle("Phaw AI Floating ခလုတ်").setMessage("အခြား App တွေပေါ်မှာ Phaw ခလုတ်ပြရန် ခွင့်ပြုချက်လိုပါတယ်။").setNegativeButton("နောက်မှ",null).setPositiveButton("ခွင့်ပြုမယ်",(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())))).show();}}
     @Override protected void onPause(){activityResumed=false;stopSpeechRecognizer();super.onPause();}
     @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);if(webView!=null)webView.saveState(out);}
     @Override public void onBackPressed(){if(webView!=null&&webView.canGoBack())webView.goBack();else super.onBackPressed();}
-    @Override protected void onDestroy(){if(receiverRegistered){try{unregisterReceiver(screenResultReceiver);}catch(Exception ignored){}receiverRegistered=false;}if(pendingMediaPermission!=null){pendingMediaPermission.deny();pendingMediaPermission=null;}stopSpeechRecognizer();if(textToSpeech!=null){textToSpeech.stop();textToSpeech.shutdown();textToSpeech=null;}if(fileChooserCallback!=null){fileChooserCallback.onReceiveValue(null);fileChooserCallback=null;}if(webView!=null){webView.removeJavascriptInterface("PhawNative");webView.destroy();}network.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){if(receiverRegistered){try{unregisterReceiver(screenResultReceiver);}catch(Exception ignored){}receiverRegistered=false;}if(pendingMediaPermission!=null){pendingMediaPermission.deny();pendingMediaPermission=null;}stopSpeechRecognizer();if(offlineModelManager!=null){offlineModelManager.close();offlineModelManager=null;}if(textToSpeech!=null){textToSpeech.stop();textToSpeech.shutdown();textToSpeech=null;}if(fileChooserCallback!=null){fileChooserCallback.onReceiveValue(null);fileChooserCallback=null;}if(webView!=null){webView.removeJavascriptInterface("PhawNative");webView.destroy();}network.shutdownNow();super.onDestroy();}
 }
