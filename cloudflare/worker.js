@@ -33,7 +33,17 @@ export default { async fetch(request, env) {
    if(requestedLanguage==="my"||requestedLanguage==="en"){
     whisperInput.language=requestedLanguage;
    }
-   const result=await env.AI.run("@cf/openai/whisper-large-v3-turbo",whisperInput);
+   let result;
+   try{
+    result=await env.AI.run("@cf/openai/whisper-large-v3-turbo",whisperInput);
+   }catch(error){
+    const message=String(error?.message||error);
+    if(!/5006|Type mismatch|not in ['"]array['"],['"]binary['"]/i.test(message))throw error;
+    const binaryInput={audio:audioBytes};
+    if(whisperInput.language)binaryInput.language=whisperInput.language;
+    if(whisperInput.initial_prompt)binaryInput.initial_prompt=whisperInput.initial_prompt;
+    result=await env.AI.run("@cf/openai/whisper-large-v3-turbo",binaryInput);
+   }
    const transcript=typeof result?.text==="string"?result.text.trim():"";
    if(!transcript) return reply({error:"No speech detected",details:"စကားသံကို စာသားပြောင်းမရပါ။ ပိုရှင်းရှင်း ပြောပြီး ထပ်စမ်းပါ။"},422);
    return reply({ok:true,text:transcript,language:result?.transcription_info?.language||"auto",languageProbability:result?.transcription_info?.language_probability??null});
