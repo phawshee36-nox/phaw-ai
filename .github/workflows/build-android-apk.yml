@@ -699,7 +699,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
-            APK=android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk
+            APK="$GITHUB_WORKSPACE/android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk"
+            echo "Checking preview APK at $APK"
             test -s "$APK"
             adb wait-for-device
             # Avoid adb's streamed-install pipe, which has intermittently failed
