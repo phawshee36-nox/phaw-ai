@@ -699,7 +699,31 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
-            adb install -r android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk
+            APK=android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk
+            test -s "$APK"
+            adb wait-for-device
+            # Avoid adb's streamed-install pipe, which has intermittently failed
+            # against the Android package service on hosted GitHub runners.
+            installed=0
+            for attempt in 1 2 3; do
+              echo "Preview APK install attempt $attempt/3 (non-streaming)."
+              if adb install --no-streaming -r "$APK"; then
+                installed=1
+                break
+              fi
+              echo "Non-streaming install failed; checking package service before retry."
+              adb wait-for-device || true
+              adb shell getprop sys.boot_completed || true
+              adb shell cmd package list packages >/dev/null 2>&1 || true
+              sleep 8
+            done
+            if [ "$installed" -ne 1 ]; then
+              echo "Preview APK installation failed after three non-streaming attempts."
+              adb devices -l || true
+              adb logcat -d -v time | tail -n 300 || true
+              adb shell dumpsys package 2>&1 | tail -n 150 || true
+              exit 1
+            fi
             adb logcat -c
             adb shell am start -n com.phaw.ai.preview/com.phaw.ai.MainActivity || { echo "Preview activity failed to start"; adb logcat -d -v time | tail -n 250; exit 1; }
             sleep 10
