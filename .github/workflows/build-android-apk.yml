@@ -690,6 +690,7 @@ jobs:
         timeout-minutes: 30
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
+          PHAW_WORKSPACE: ${{ github.workspace }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -699,8 +700,15 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
-            APK="$GITHUB_WORKSPACE/android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk"
+            REPO_ROOT="${PHAW_WORKSPACE:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+            APK="$REPO_ROOT/android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk"
+            echo "Repository root: $REPO_ROOT"
             echo "Checking preview APK at $APK"
+            if [ ! -s "$APK" ]; then
+              echo "Preview APK missing. Available APK outputs:"
+              find "$REPO_ROOT/android-app/app/build/outputs/apk" -maxdepth 5 -type f -name '*.apk' -print 2>/dev/null || true
+              exit 1
+            fi
             test -s "$APK"
             adb wait-for-device
             # Avoid adb's streamed-install pipe, which has intermittently failed
