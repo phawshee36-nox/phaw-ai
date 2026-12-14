@@ -699,7 +699,46 @@ jobs:
           profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: bash -euo pipefail -c 'APK="$GITHUB_WORKSPACE/android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk"; echo "Checking preview APK at $APK"; if [ ! -s "$APK" ]; then echo "Preview APK missing; available outputs:"; find "$GITHUB_WORKSPACE/android-app/app/build/outputs/apk" -maxdepth 5 -type f -name "*.apk" -print || true; exit 1; fi; adb wait-for-device; installed=0; for attempt in 1 2 3; do echo "Preview APK install attempt $attempt/3"; if adb install --no-streaming -r "$APK"; then installed=1; break; fi; echo "Install attempt failed; checking package service"; adb wait-for-device || true; adb shell getprop sys.boot_completed || true; adb shell cmd package list packages >/dev/null 2>&1 || true; sleep 8; done; if [ "$installed" -ne 1 ]; then echo "Preview APK installation failed after three attempts"; adb devices -l || true; adb logcat -d -v time | tail -n 300 || true; adb shell dumpsys package 2>&1 | tail -n 150 || true; exit 1; fi; adb logcat -c; adb shell am start -n "com.phaw.ai.preview/com.phaw.ai.MainActivity" || { echo "Preview activity failed to start"; adb logcat -d -v time | tail -n 250; exit 1; }; sleep 10; adb shell pidof com.phaw.ai.preview >/dev/null || { echo "Preview process did not stay alive"; adb shell dumpsys activity activities | tail -n 100; adb logcat -d -v time | tail -n 250; exit 1; }; adb shell dumpsys activity activities | grep -E "ResumedActivity|mResumedActivity" | grep -q "com.phaw.ai.preview" || { echo "Preview activity is not resumed"; adb logcat -d -v time | tail -n 250; exit 1; }; if adb logcat -d | grep -E "FATAL EXCEPTION|Process: com.phaw.ai.preview" >/dev/null; then echo "Preview app crashed during emulator launch"; exit 1; fi; echo "Preview APK installed and launched successfully in Android emulator."'
+          script: |
+            set -euo pipefail
+            APK="$GITHUB_WORKSPACE/android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk"
+            echo "Checking preview APK at $APK"
+            if [ ! -s "$APK" ]; then
+              echo "Preview APK missing; available outputs:"
+              find "$GITHUB_WORKSPACE/android-app/app/build/outputs/apk" -maxdepth 5 -type f -name '*.apk' -print || true
+              exit 1
+            fi
+            adb wait-for-device
+            installed=0
+            for attempt in 1 2 3; do
+              echo "Preview APK install attempt $attempt/3"
+              if adb install --no-streaming -r "$APK"; then
+                installed=1
+                break
+              fi
+              echo "Install attempt failed; checking package service"
+              adb wait-for-device || true
+              adb shell getprop sys.boot_completed || true
+              adb shell cmd package list packages >/dev/null 2>&1 || true
+              sleep 8
+            done
+            if [ "$installed" -ne 1 ]; then
+              echo "Preview APK installation failed after three attempts"
+              adb devices -l || true
+              adb logcat -d -v time | tail -n 300 || true
+              adb shell dumpsys package 2>&1 | tail -n 150 || true
+              exit 1
+            fi
+            adb logcat -c
+            adb shell am start -n com.phaw.ai.preview/com.phaw.ai.MainActivity || { echo "Preview activity failed to start"; adb logcat -d -v time | tail -n 250; exit 1; }
+            sleep 10
+            adb shell pidof com.phaw.ai.preview >/dev/null || { echo "Preview process did not stay alive"; adb shell dumpsys activity activities | tail -n 100; adb logcat -d -v time | tail -n 250; exit 1; }
+            adb shell dumpsys activity activities | grep -E 'ResumedActivity|mResumedActivity' | grep -q 'com.phaw.ai.preview' || { echo "Preview activity is not resumed"; adb logcat -d -v time | tail -n 250; exit 1; }
+            if adb logcat -d | grep -E 'FATAL EXCEPTION|Process: com.phaw.ai.preview' >/dev/null; then
+              echo "Preview app crashed during emulator launch"
+              exit 1
+            fi
+            echo "Preview APK installed and launched successfully in Android emulator."
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
