@@ -686,21 +686,6 @@ jobs:
           console.log("PASS: Burmese remember phrases, Burmese character-bigram retrieval, and recent-memory fallback.");
           JS
 
-      - name: Install and launch preview APK in Android emulator
-        timeout-minutes: 30
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-          PHAW_WORKSPACE: ${{ github.workspace }}
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
-          disable-animations: true
-          script: bash "$GITHUB_WORKSPACE/.github/scripts/verify-preview-apk.sh"
-
       - name: Upload installable APK
         if: always()
         uses: actions/upload-artifact@v4
@@ -711,3 +696,20 @@ jobs:
             android-app/app/build/outputs/apk/preview/debug/app-preview-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Install and launch preview APK in Android emulator
+        timeout-minutes: 30
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+          PHAW_WORKSPACE: ${{ github.workspace }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
+          disable-animations: true
+          script: bash "$GITHUB_WORKSPACE/.github/scripts/verify-preview-apk.sh"
+
