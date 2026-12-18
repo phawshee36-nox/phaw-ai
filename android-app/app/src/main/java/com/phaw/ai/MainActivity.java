@@ -43,7 +43,8 @@ public class MainActivity extends Activity {
     private MediaProjectionManager projectionManager;
     private OfflineModelManager offlineModelManager;
     private volatile String burmeseTtsStatus="မြန်မာ TTS စစ်ဆေးနေသည်...";
-    private volatile boolean burmeseTtsAvailable=false;\n    private volatile boolean ttsServiceAvailable=false;
+    private volatile boolean burmeseTtsAvailable=false;
+    private volatile boolean ttsServiceAvailable=false;
     private String pendingSpeechLanguage="auto";
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final ExecutorService network=Executors.newSingleThreadExecutor();
