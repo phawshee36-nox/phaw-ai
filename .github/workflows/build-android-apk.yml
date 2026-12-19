@@ -576,7 +576,7 @@ jobs:
           python3 - <<'PY'
           gradle = open("android-app/app/build.gradle", encoding="utf-8").read()
           activity = open("android-app/app/src/main/java/com/phaw/ai/MainActivity.java", encoding="utf-8").read()
-          assert "resValue 'string', 'phaw_web_url', 'https://phaw-ai.onrender.com/'" in gradle
+          assert "resValue 'string', 'phaw_web_url', 'https://phaw-ai-v18-production.onrender.com/'" in gradle
           assert 'resValue "string", "phaw_web_url", "https://phaw-ai-v18-preview.onrender.com/"' in gradle
           assert 'webView.loadUrl(getString(R.string.phaw_web_url))' in activity
           print("PASS: production and preview APKs load their matching website origins.")
