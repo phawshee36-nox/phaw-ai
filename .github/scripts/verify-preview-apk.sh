@@ -22,7 +22,7 @@ verify_apk() {
   local installed=0
   for attempt in 1 2 3; do
     echo "${label} APK install attempt ${attempt}/3"
-    if timeout 120s adb install --no-streaming -r "${apk}"; then
+    if timeout 120s adb install -r "${apk}"; then
       installed=1
       break
     fi
@@ -30,7 +30,7 @@ verify_apk() {
     adb wait-for-device || true
     adb_shell getprop sys.boot_completed || true
     adb_shell cmd package list packages >/dev/null 2>&1 || true
-    sleep 8
+    sleep 15
   done
 
   if [[ "${installed}" -ne 1 ]]; then
