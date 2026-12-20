@@ -9,6 +9,7 @@ import android.os.*;
 import android.provider.Settings;
 import android.speech.*;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
 import android.view.*;
 import android.widget.*;
 import org.json.*;
@@ -36,7 +37,7 @@ public class FloatingAssistantService extends Service {
         super.onCreate(); createNotificationChannel();
         if(Build.VERSION.SDK_INT>=34)startForeground(NOTIFICATION_ID,buildNotification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(NOTIFICATION_ID,buildNotification());
         wm=(WindowManager)getSystemService(WINDOW_SERVICE);
-        tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&tts!=null){int r=tts.setLanguage(Locale.forLanguageTag("my-MM"));if(r==TextToSpeech.LANG_MISSING_DATA||r==TextToSpeech.LANG_NOT_SUPPORTED)tts.setLanguage(new Locale("my"));}});
+        tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&tts!=null)selectVoice("my");});
         showBubble();
     }
     @Override public int onStartCommand(Intent intent,int flags,int startId){
@@ -100,6 +101,26 @@ public class FloatingAssistantService extends Service {
         try{startActivity(voice);hidePanel();}
         catch(Exception e){updateAnswer("Phaw AI ကို ဖွင့်မရပါ။ "+e.getMessage());}
     }
+    private void selectVoice(String language){
+        if(tts==null)return;
+        Locale locale=Locale.forLanguageTag("en".equals(language)?"en-US":"my-MM");
+        Set<Voice> voices=tts.getVoices();
+        Voice selected=null;
+        if(voices!=null)for(Voice voice:voices){
+            if(!locale.getLanguage().equalsIgnoreCase(voice.getLocale().getLanguage()))continue;
+            String name=voice.getName()==null?"":voice.getName().toLowerCase(Locale.ROOT);
+            if(("my".equals(language)&&name.contains("nilar"))||("en".equals(language)&&(name.contains("jenny")||name.contains("female")))){selected=voice;break;}
+            Set<String> features=voice.getFeatures();
+            if(selected==null&&(features==null||!features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)))selected=voice;
+        }
+        if(selected!=null)tts.setVoice(selected);else tts.setLanguage(locale);
+    }
+    private void speakResponse(String answer){
+        if(tts==null||answer==null||answer.trim().isEmpty())return;
+        boolean burmese=answer.matches("(?s).*[\\u1000-\\u109F\\uAA60-\\uAA7F].*");
+        selectVoice(burmese?"my":"en");
+        tts.speak(answer,TextToSpeech.QUEUE_FLUSH,null,"phaw-floating-answer");
+    }
     private void askPhaw(String text){
         updateAnswer("သင်: "+text+"\nPhaw စဉ်းစားနေပါတယ်...");
         network.execute(()->{
@@ -117,7 +138,7 @@ public class FloatingAssistantService extends Service {
                 String answer=choices.getJSONObject(0).getJSONObject("message").optString("content","အဖြေမရရှိပါ");
                 JSONObject assistant=new JSONObject();assistant.put("role","assistant");assistant.put("content",answer);voiceHistory.put(assistant);while(voiceHistory.length()>12)voiceHistory.remove(0);
                 updateAnswer("သင်: "+text+"\n\nPhaw: "+answer);
-                if(voiceOutput&&tts!=null)new Handler(Looper.getMainLooper()).post(()->{if(tts!=null)tts.speak(answer,TextToSpeech.QUEUE_FLUSH,null,"phaw-floating-answer");});
+                if(voiceOutput&&tts!=null)new Handler(Looper.getMainLooper()).post(()->speakResponse(answer));
             }catch(Exception e){updateAnswer("ချိတ်ဆက်မှု အမှား: "+e.getMessage());}
             finally{if(c!=null)c.disconnect();}
         });
