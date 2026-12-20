@@ -3,7 +3,7 @@ set -euo pipefail
 
 : "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required}"
 
-adb_shell() { timeout 15s adb shell "$@"; }
+adb_shell() { timeout 5s adb shell "$@"; }
 
 verify_apk() {
   local channel="$1"
@@ -51,7 +51,7 @@ verify_apk() {
   fi
 
   local process_ready=0
-  for attempt in $(seq 1 45); do
+  for attempt in $(seq 1 20); do
     if adb_shell pidof "${package}" >/dev/null 2>&1; then
       process_ready=1
       break
@@ -59,14 +59,14 @@ verify_apk() {
     sleep 2
   done
   if [[ "${process_ready}" -ne 1 ]]; then
-    echo "${label} process did not stay alive after waiting 90 seconds"
+    echo "${label} process did not stay alive after waiting 40 seconds"
     adb_shell dumpsys activity activities | tail -n 100 || true
     adb logcat -d -v time | tail -n 250 || true
     return 1
   fi
 
   local activity_resumed=0
-  for attempt in $(seq 1 30); do
+  for attempt in $(seq 1 10); do
     if adb_shell dumpsys activity activities | grep -E 'ResumedActivity|mResumedActivity' | grep -q "${package}"; then
       activity_resumed=1
       break
@@ -74,7 +74,7 @@ verify_apk() {
     sleep 2
   done
   if [[ "${activity_resumed}" -ne 1 ]]; then
-    echo "${label} activity is not resumed after waiting 60 seconds"
+    echo "${label} activity is not resumed after waiting 20 seconds"
     adb logcat -d -v time | tail -n 250 || true
     return 1
   fi
