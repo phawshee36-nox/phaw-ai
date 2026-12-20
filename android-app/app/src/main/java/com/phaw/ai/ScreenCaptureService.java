@@ -26,6 +26,7 @@ public class ScreenCaptureService extends Service {
     private ImageReader reader;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final ExecutorService network=Executors.newSingleThreadExecutor();
+    private volatile boolean analysisRunning=false;
 
     @Override public void onCreate(){super.onCreate();NotificationChannel c=new NotificationChannel(CHANNEL,"Phaw Screen Share",NotificationManager.IMPORTANCE_LOW);getSystemService(NotificationManager.class).createNotificationChannel(c);}
     @Override public int onStartCommand(Intent intent,int flags,int startId){
@@ -39,7 +40,7 @@ public class ScreenCaptureService extends Service {
             if(result!=Activity.RESULT_OK||data==null)throw new Exception("Screen permission data မရရှိပါ။");
             MediaProjectionManager manager=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);
             projection=manager.getMediaProjection(result,data);
-            projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){cleanup();stopSelf();}},handler);
+            projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){releaseCaptureResources();if(!analysisRunning)stopSelf();}},handler);
             capture();
         }catch(Exception e){broadcast("Screen ဖမ်းယူမရပါ။ "+e.getMessage());stopSelf();}
         return START_NOT_STICKY;
@@ -58,12 +59,13 @@ public class ScreenCaptureService extends Service {
                 float scale=Math.min(1f,1280f/Math.max(width,height));Bitmap small=Bitmap.createScaledBitmap(original,Math.max(1,(int)(width*scale)),Math.max(1,(int)(height*scale)),true);original.recycle();
                 ByteArrayOutputStream out=new ByteArrayOutputStream();small.compress(Bitmap.CompressFormat.JPEG,70,out);small.recycle();
                 String url="data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
-                cleanup();analyze(url);
-            }catch(Exception e){broadcast("Screen ဖတ်မရပါ။ "+e.getMessage());cleanup();stopSelf();}
+                releaseCaptureResources();analyze(url);
+            }catch(Exception e){broadcast("Screen ဖတ်မရပါ။ "+e.getMessage());finishCapture();}
             finally{if(image!=null)image.close();}
         },handler);
     }
     private void analyze(String imageUrl){
+        analysisRunning=true;
         network.execute(()->{HttpURLConnection c=null;try{
             JSONObject text=new JSONObject();text.put("type","text");text.put("text","ဤပုံသည် အသုံးပြုသူ၏ လက်ရှိဖုန်းမျက်နှာပြင် screenshot ဖြစ်သည်။ မြင်ရသော app၊ စာသား၊ ခလုတ်များနှင့် အခြေအနေကို တိတိကျကျဖတ်ပြီး မြန်မာလိုရှင်းပြပါ။ မမြင်ရသောအရာကို မခန့်မှန်းပါနှင့်။");
             JSONObject url=new JSONObject();url.put("url",imageUrl);JSONObject image=new JSONObject();image.put("type","image_url");image.put("image_url",url);
@@ -71,10 +73,11 @@ public class ScreenCaptureService extends Service {
             c=(HttpURLConnection)new URL(API).openConnection();c.setRequestMethod("POST");c.setConnectTimeout(20000);c.setReadTimeout(60000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream o=c.getOutputStream()){o.write(body.toString().getBytes("UTF-8"));}
             int status=c.getResponseCode();InputStream in=status<400?c.getInputStream():c.getErrorStream();ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)bytes.write(buf,0,n);JSONObject result=new JSONObject(new String(bytes.toByteArray(),"UTF-8"));if(status>=400)throw new Exception(result.optString("details",result.optString("error","Vision API error")));
             String answer=result.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content","Screen အဖြေမရပါ။");broadcast(answer);
-        }catch(Exception e){broadcast("Screen ကို ခွဲခြမ်းစိတ်ဖြာမရပါ။ "+e.getMessage());}finally{if(c!=null)c.disconnect();stopSelf();}});
+        }catch(Exception e){broadcast("Screen ကို ခွဲခြမ်းစိတ်ဖြာမရပါ။ "+e.getMessage());}finally{if(c!=null)c.disconnect();finishCapture();}});
     }
     private void broadcast(String message){Intent i=new Intent(ACTION_RESULT);i.setPackage(getPackageName());i.putExtra("answer",message);sendBroadcast(i);}
-    private void cleanup(){try{if(display!=null)display.release();}catch(Exception ignored){}display=null;try{if(reader!=null)reader.close();}catch(Exception ignored){}reader=null;try{if(projection!=null)projection.stop();}catch(Exception ignored){}projection=null;}
-    @Override public void onDestroy(){cleanup();network.shutdownNow();stopForeground(true);super.onDestroy();}
+    private void releaseCaptureResources(){try{if(display!=null)display.release();}catch(Exception ignored){}display=null;try{if(reader!=null)reader.close();}catch(Exception ignored){}reader=null;}
+    private void finishCapture(){analysisRunning=false;releaseCaptureResources();try{if(projection!=null)projection.stop();}catch(Exception ignored){}projection=null;stopSelf();}
+    @Override public void onDestroy(){releaseCaptureResources();try{if(projection!=null)projection.stop();}catch(Exception ignored){}projection=null;network.shutdownNow();stopForeground(true);super.onDestroy();}
     @Override public IBinder onBind(Intent intent){return null;}
 }
