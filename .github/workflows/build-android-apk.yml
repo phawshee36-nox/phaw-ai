@@ -8,6 +8,7 @@ on:
       - 'index.html'
       - 'cloudflare/**'
       - '.github/workflows/build-android-apk.yml'
+      - '.github/scripts/**'
 
 permissions:
   contents: read
