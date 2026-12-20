@@ -18,10 +18,32 @@ export default { async fetch(request, env) {
  const headers={"Content-Type":"application/json; charset=utf-8","Access-Control-Allow-Origin":origin||"https://phaw-ai.onrender.com","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type","Vary":"Origin","Cache-Control":"no-store"};
  const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
  if(request.method==="OPTIONS") return new Response(null,{headers});
- if(request.method==="GET") return reply({status:"online",name:"Phaw",version:"1.23",cloudSync:true,vision:true,cloudSpeech:true,model:"@cf/openai/whisper-large-v3-turbo",speechInput:"base64",speechLanguage:"auto-or-my-or-en",speechTask:"transcribe"});
+ if(request.method==="GET") return reply({status:"online",name:"Phaw",version:"1.24",cloudSync:true,vision:true,cloudSpeech:Boolean(env.PHAW_TTS_API_KEY),speechOutput:"microsoft-azure-neural",speechVoice:"my-MM-NilarNeural",speechRegion:env.PHAW_TTS_REGION||"southeastasia",model:"@cf/openai/whisper-large-v3-turbo",speechInput:"base64",speechLanguage:"auto-or-my-or-en",speechTask:"transcribe"});
  if(request.method!=="POST") return reply({error:"Method not allowed"},405);
  try {
   const body=await request.json();
+  if(body.action==="speech:synthesize"){
+   if(!env.PHAW_TTS_API_KEY)return reply({error:"Cloud Burmese TTS is not configured",details:"PHAW_TTS_API_KEY မရှိသေးပါ။"},503);
+   const text=typeof body.text==="string"?body.text.trim():"";
+   if(!text||text.length>4000)return reply({error:"Invalid speech text",details:"အသံဖတ်ရန် စာသားသည် ၁ မှ ၄၀၀၀ လုံးအတွင်း ဖြစ်ရပါမည်။"},400);
+   const language=body.language==="en"?"en":"my";
+   const voice=language==="en"?"en-US-JennyNeural":"my-MM-NilarNeural";
+   const region=typeof env.PHAW_TTS_REGION==="string"&&/^[a-z0-9-]{3,32}$/i.test(env.PHAW_TTS_REGION)?env.PHAW_TTS_REGION:"southeastasia";
+   const escapeXml=value=>value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+   const ssml="<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='"+(language==="en"?"en-US":"my-MM")+"'><voice name='"+voice+"'>"+escapeXml(text)+"</voice></speak>";
+   let speechResponse;
+   try{
+    speechResponse=await fetch("https://"+region+".tts.speech.microsoft.com/cognitiveservices/v1",{method:"POST",headers:{"Ocp-Apim-Subscription-Key":env.PHAW_TTS_API_KEY,"Content-Type":"application/ssml+xml","X-Microsoft-OutputFormat":"audio-24khz-48kbitrate-mono-mp3","User-Agent":"PhawAI/1.8"},body:ssml,signal:AbortSignal.timeout(30000)});
+   }catch(error){return reply({error:"Speech provider unavailable",details:"Microsoft Speech သို့ ချိတ်ဆက်မရပါ။ အင်တာနက်နှင့် TTS Region ကို စစ်ဆေးပါ။"},502)}
+   if(!speechResponse.ok){
+    const providerError=(await speechResponse.text()).slice(0,500);
+    return reply({error:"Speech synthesis failed",details:"Microsoft Speech HTTP "+speechResponse.status+" · "+providerError},502);
+   }
+   const audio=await speechResponse.arrayBuffer();
+   if(audio.byteLength<256||audio.byteLength>8_000_000)return reply({error:"Invalid speech audio",details:"Speech provider မှ အသံဖိုင်အရွယ်အစား မမှန်ပါ။"},502);
+   const audioHeaders=new Headers(headers);audioHeaders.set("Content-Type","audio/mpeg");audioHeaders.set("X-Phaw-Voice",voice);audioHeaders.set("Cache-Control","no-store");
+   return new Response(audio,{status:200,headers:audioHeaders});
+  }
   if(body.action==="speech:transcribe"){
    if(!env.AI) return reply({error:"Speech service is not configured",details:"Cloudflare Workers AI binding is missing."},503);
    const audio=typeof body.audio==="string"?body.audio:"";
