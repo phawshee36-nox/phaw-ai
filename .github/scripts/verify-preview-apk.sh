@@ -3,6 +3,8 @@ set -euo pipefail
 
 : "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required}"
 
+adb_shell() { timeout 15s adb shell "$@"; }
+
 verify_apk() {
   local channel="$1"
   local apk="$2"
@@ -20,14 +22,14 @@ verify_apk() {
   local installed=0
   for attempt in 1 2 3; do
     echo "${label} APK install attempt ${attempt}/3"
-    if adb install --no-streaming -r "${apk}"; then
+    if timeout 120s adb install --no-streaming -r "${apk}"; then
       installed=1
       break
     fi
     echo "Install attempt failed; checking package service"
     adb wait-for-device || true
-    adb shell getprop sys.boot_completed || true
-    adb shell cmd package list packages >/dev/null 2>&1 || true
+    adb_shell getprop sys.boot_completed || true
+    adb_shell cmd package list packages >/dev/null 2>&1 || true
     sleep 8
   done
 
@@ -35,22 +37,22 @@ verify_apk() {
     echo "${label} APK installation failed after three attempts"
     adb devices -l || true
     adb logcat -d -v time | tail -n 300 || true
-    adb shell dumpsys package 2>&1 | tail -n 150 || true
+    adb_shell dumpsys package 2>&1 | tail -n 150 || true
     return 1
   fi
 
   # Avoid a first-run overlay-permission dialog from blocking the emulator UI.
-  adb shell appops set "${package}" SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1 || true
+  adb_shell appops set "${package}" SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1 || true
   adb logcat -c
-  if ! adb shell am start -n "${package}/com.phaw.ai.MainActivity"; then
+  if ! adb_shell am start -n "${package}/com.phaw.ai.MainActivity"; then
     echo "${label} activity failed to start"
-    adb logcat -d -v time | tail -n 250 || true
+    timeout 15s adb logcat -d -v time | tail -n 250 || true
     return 1
   fi
 
   local process_ready=0
   for attempt in $(seq 1 45); do
-    if adb shell pidof "${package}" >/dev/null 2>&1; then
+    if adb_shell pidof "${package}" >/dev/null 2>&1; then
       process_ready=1
       break
     fi
@@ -58,14 +60,14 @@ verify_apk() {
   done
   if [[ "${process_ready}" -ne 1 ]]; then
     echo "${label} process did not stay alive after waiting 90 seconds"
-    adb shell dumpsys activity activities | tail -n 100 || true
+    adb_shell dumpsys activity activities | tail -n 100 || true
     adb logcat -d -v time | tail -n 250 || true
     return 1
   fi
 
   local activity_resumed=0
   for attempt in $(seq 1 30); do
-    if adb shell dumpsys activity activities | grep -E 'ResumedActivity|mResumedActivity' | grep -q "${package}"; then
+    if adb_shell dumpsys activity activities | grep -E 'ResumedActivity|mResumedActivity' | grep -q "${package}"; then
       activity_resumed=1
       break
     fi
@@ -76,7 +78,7 @@ verify_apk() {
     adb logcat -d -v time | tail -n 250 || true
     return 1
   fi
-  if adb logcat -d | grep -E "FATAL EXCEPTION|Process: ${package}" >/dev/null; then
+  if timeout 15s adb logcat -d | grep -E "FATAL EXCEPTION|Process: ${package}" >/dev/null; then
     echo "${label} app crashed during emulator launch"
     adb logcat -d -v time | tail -n 250 || true
     return 1
