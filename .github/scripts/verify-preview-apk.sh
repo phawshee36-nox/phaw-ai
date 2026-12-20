@@ -39,21 +39,40 @@ verify_apk() {
     return 1
   fi
 
+  # Avoid a first-run overlay-permission dialog from blocking the emulator UI.
+  adb shell appops set "${package}" SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1 || true
   adb logcat -c
-  if ! adb shell am start -n "${package}/com.phaw.ai.MainActivity"; then
+  if ! adb shell am start -W -n "${package}/com.phaw.ai.MainActivity"; then
     echo "${label} activity failed to start"
     adb logcat -d -v time | tail -n 250 || true
     return 1
   fi
-  sleep 10
-  if ! adb shell pidof "${package}" >/dev/null; then
-    echo "${label} process did not stay alive"
+
+  local process_ready=0
+  for attempt in $(seq 1 45); do
+    if adb shell pidof "${package}" >/dev/null 2>&1; then
+      process_ready=1
+      break
+    fi
+    sleep 2
+  done
+  if [[ "${process_ready}" -ne 1 ]]; then
+    echo "${label} process did not stay alive after waiting 90 seconds"
     adb shell dumpsys activity activities | tail -n 100 || true
     adb logcat -d -v time | tail -n 250 || true
     return 1
   fi
-  if ! adb shell dumpsys activity activities | grep -E 'ResumedActivity|mResumedActivity' | grep -q "${package}"; then
-    echo "${label} activity is not resumed"
+
+  local activity_resumed=0
+  for attempt in $(seq 1 30); do
+    if adb shell dumpsys activity activities | grep -E 'ResumedActivity|mResumedActivity' | grep -q "${package}"; then
+      activity_resumed=1
+      break
+    fi
+    sleep 2
+  done
+  if [[ "${activity_resumed}" -ne 1 ]]; then
+    echo "${label} activity is not resumed after waiting 60 seconds"
     adb logcat -d -v time | tail -n 250 || true
     return 1
   fi
