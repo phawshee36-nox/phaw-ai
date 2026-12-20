@@ -42,7 +42,7 @@ jobs:
           response="$(curl -fsS https://phaw-ai.phawshee903.workers.dev/)"
           echo "$response"
           echo "$response" | grep -q '"status":"online"'
-          echo "$response" | grep -q '"version":"1.23"'
+          echo "$response" | grep -q '"version":"1.24"'
 
       - name: Smoke-test Cloud Sync and Burmese speech endpoint
         run: |
@@ -109,7 +109,7 @@ jobs:
           const get = await worker.fetch(new Request("https://worker.test/"), {}, {});
           const health = await get.json();
           assert.equal(health.status, "online");
-          assert.equal(health.version, "1.23");
+          assert.equal(health.version, "1.24");
           const wav = Buffer.alloc(2048);
           wav.write("RIFF",0); wav.write("WAVE",8);
           const audio = wav.toString("base64");
@@ -133,6 +133,44 @@ jobs:
           const bad = await worker.fetch(new Request("https://worker.test/", {method:"POST",headers,body:JSON.stringify({action:"speech:transcribe",audio:"not-base64"})}),env,{});
           assert.equal(bad.status,400);
           console.log("PASS: Worker health, WAV binary payload, Burmese language hint, transcript response and invalid-audio rejection.");
+          JS
+
+      - name: Test Microsoft Neural TTS synthesis contract
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { readFile } from "node:fs/promises";
+          const source = await readFile("cloudflare/worker.js", "utf8");
+          const encoded = Buffer.from(source).toString("base64");
+          const { default: worker } = await import("data:text/javascript;base64," + encoded);
+          const originalFetch = globalThis.fetch;
+          let requestSeen;
+          globalThis.fetch = async (url, options) => {
+            requestSeen = {url, options};
+            return new Response(new Uint8Array(2048).fill(7), {status:200, headers:{"Content-Type":"audio/mpeg"}});
+          };
+          try {
+            const headers = {"Content-Type":"application/json","Origin":"https://phaw-ai.onrender.com"};
+            const env = {PHAW_TTS_API_KEY:"ci-test-key",PHAW_TTS_REGION:"southeastasia"};
+            const response = await worker.fetch(new Request("https://worker.test/", {method:"POST",headers,body:JSON.stringify({action:"speech:synthesize",text:"မင်္ဂလာပါ။ <Phaw & AI>",language:"my"})}),env,{});
+            assert.equal(response.status,200);
+            assert.equal(response.headers.get("Content-Type"),"audio/mpeg");
+            assert.equal(response.headers.get("X-Phaw-Voice"),"my-MM-NilarNeural");
+            assert.equal((await response.arrayBuffer()).byteLength,2048);
+            assert.equal(requestSeen.url,"https://southeastasia.tts.speech.microsoft.com/cognitiveservices/v1");
+            assert.equal(requestSeen.options.headers["Ocp-Apim-Subscription-Key"],"ci-test-key");
+            assert.match(requestSeen.options.body,/voice name='my-MM-NilarNeural'/);
+            assert.match(requestSeen.options.body, /&lt;Phaw &amp; AI&gt;/);
+            const english = await worker.fetch(new Request("https://worker.test/", {method:"POST",headers,body:JSON.stringify({action:"speech:synthesize",text:"Hello Phaw",language:"en"})}),env,{});
+            assert.equal(english.headers.get("X-Phaw-Voice"),"en-US-JennyNeural");
+            const missing = await worker.fetch(new Request("https://worker.test/", {method:"POST",headers,body:JSON.stringify({action:"speech:synthesize",text:"မင်္ဂလာပါ"})}),{}, {});
+            assert.equal(missing.status,503);
+            const tooLong = await worker.fetch(new Request("https://worker.test/", {method:"POST",headers,body:JSON.stringify({action:"speech:synthesize",text:"x".repeat(4001)})}),env,{});
+            assert.equal(tooLong.status,400);
+            console.log("PASS: Microsoft Nilar/Jenny SSML, XML escaping, MP3 response, missing-key and input-length guards.");
+          } finally {
+            globalThis.fetch = originalFetch;
+          }
           JS
 
       - name: Validate Google account sync and preview CORS wiring
