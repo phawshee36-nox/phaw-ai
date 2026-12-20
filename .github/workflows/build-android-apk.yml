@@ -581,7 +581,10 @@ jobs:
           assert 'webView.loadUrl(getString(R.string.phaw_web_url))' in activity
           assert '"phaw-ai-v18-production.onrender.com".equalsIgnoreCase(uri.getHost())' in activity
           assert '"phaw-ai-v18-preview.onrender.com".equalsIgnoreCase(uri.getHost())' in activity
-          print("PASS: production and preview APKs load their matching website origins and stay inside the WebView.")
+          emulator = open(".github/scripts/verify-preview-apk.sh", encoding="utf-8").read()
+          assert 'com.phaw.ai" "Production"' in emulator
+          assert 'com.phaw.ai.preview" "Preview"' in emulator
+          print("PASS: production and preview APK origins are WebView-allowed and both APKs are emulator-tested.")
           PY
 
       - name: Validate voice language initialization order
@@ -699,7 +702,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Install and launch preview APK in Android emulator
+      - name: Install and launch production and preview APKs in Android emulator
         timeout-minutes: 30
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
