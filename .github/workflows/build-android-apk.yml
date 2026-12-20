@@ -75,6 +75,22 @@ jobs:
               assert status in (200,422), f"Burmese-hinted Whisper request failed: {status} {body}"
               assert "5006" not in body and "Type mismatch" not in body, f"Burmese Whisper schema error: {body}"
               print("Whisper large-v3-turbo accepted Burmese language hint.")
+          tts_req = urllib.request.Request(base + "/", data=json.dumps({"action":"speech:synthesize","text":"မင်္ဂလာပါ။ Phaw AI အသံစမ်းသပ်မှု ဖြစ်ပါတယ်။","language":"my"}).encode(), headers={"Content-Type":"application/json","Origin":"https://phaw-ai-v18-production.onrender.com","Referer":"https://phaw-ai-v18-production.onrender.com/"}, method="POST")
+          try:
+              with urllib.request.urlopen(tts_req, timeout=45) as response:
+                  audio = response.read()
+                  assert response.status == 200, f"Microsoft Neural TTS returned HTTP {response.status}"
+                  assert response.headers.get("Content-Type","").startswith("audio/mpeg"), f"Unexpected TTS content type: {response.headers}"
+                  assert response.headers.get("X-Phaw-Voice") == "my-MM-NilarNeural", "TTS did not select Microsoft Nilar Neural"
+                  assert len(audio) > 256, "TTS returned an empty or truncated MP3"
+                  print("Live Microsoft Nilar Neural TTS passed: MP3 bytes =", len(audio))
+          except urllib.error.HTTPError as error:
+              body = error.read().decode(errors="replace")
+              if error.code == 403 and ("1010" in body or "Sorry, you have been blocked" in body):
+                  print("Live Nilar TTS smoke test skipped: Cloudflare edge blocked this hosted CI runner (403/1010); mocked synthesis contract test still runs.")
+              else:
+                  raise AssertionError(f"Live Microsoft Nilar Neural TTS failed: HTTP {error.code} {body}") from error
+
               status, body = post({"messages":[{"role":"user","content":"မြန်မာလို အဆင်ပြေပါတယ် ဟုသာ ဖြေပါ။"}]})
               if status == 402 and ("available credits" in body or "in-flight requests" in body):
                   print("Live AI chat smoke test skipped: OpenRouter credits are temporarily unavailable; local Worker and UI contract tests continue.")
@@ -506,6 +522,8 @@ jobs:
               "Android requests Burmese TTS locale": 'Locale.forLanguageTag("my-MM")' in java,
               "Missing Burmese voice data reported": "မြန်မာ TTS voice data မရှိသေးပါ" in java,
               "Native TTS data installer": "ACTION_INSTALL_TTS_DATA" in java,
+              "Native TTS selects installed Nilar voice when available": 'selectTtsVoice("my")' in java and 'name.toLowerCase(Locale.ROOT).contains("nilar")' in java and "textToSpeech.setVoice(selected)" in java,
+              "Cloud Neural TTS called before device fallback": "action:'speech:synthesize'" in html and "Microsoft Nilar Neural အသံဖြင့် ဖတ်နေသည်" in html,
               "TTS status bridge": "getBurmeseTtsStatus" in java and "PhawTtsStatus" in html,
               "Native TTS selects locale from each reply": "isBurmeseTtsAvailable" in java and "window.PhawNative.speakText(lastSpokenText)" in html and "isBurmeseTtsAvailable()" not in html,
               "Unsupported Burmese TTS does not silently fall back to another language": "textToSpeech.setLanguage(Locale.getDefault())" not in java,
