@@ -622,7 +622,18 @@ jobs:
 
       - name: Build debug APK
         working-directory: android-app
-        run: gradle --no-daemon assembleProductionDebug assemblePreviewDebug
+        run: |
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt ${attempt}/3"
+            if gradle --no-daemon --max-workers=2 assembleProductionDebug assemblePreviewDebug; then
+              exit 0
+            fi
+            if [[ "${attempt}" -lt 3 ]]; then
+              echo "Build failed; waiting before retry to recover from Maven Central rate limits."
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
 
       - name: Verify APK package and signature
         run: |
