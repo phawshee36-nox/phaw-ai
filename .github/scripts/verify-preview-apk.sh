@@ -42,7 +42,7 @@ verify_apk() {
   # Avoid a first-run overlay-permission dialog from blocking the emulator UI.
   adb shell appops set "${package}" SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1 || true
   adb logcat -c
-  if ! adb shell am start -W -n "${package}/com.phaw.ai.MainActivity"; then
+  if ! adb shell am start -n "${package}/com.phaw.ai.MainActivity"; then
     echo "${label} activity failed to start"
     adb logcat -d -v time | tail -n 250 || true
     return 1
