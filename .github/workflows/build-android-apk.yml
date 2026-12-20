@@ -468,7 +468,7 @@ jobs:
               "Missing Burmese voice data reported": "မြန်မာ TTS voice data မရှိသေးပါ" in java,
               "Native TTS data installer": "ACTION_INSTALL_TTS_DATA" in java,
               "TTS status bridge": "getBurmeseTtsStatus" in java and "PhawTtsStatus" in html,
-              "TTS availability is exposed to WebView": "isBurmeseTtsAvailable" in java and "isBurmeseTtsAvailable" in html,
+              "Native TTS selects locale from each reply": "isBurmeseTtsAvailable" in java and "window.PhawNative.speakText(lastSpokenText)" in html and "isBurmeseTtsAvailable()" not in html,
               "Unsupported Burmese TTS does not silently fall back to another language": "textToSpeech.setLanguage(Locale.getDefault())" not in java,
               "TTS reports missing Burmese voice data": "မြန်မာ TTS အသံဒေတာ မရှိသေးပါ" in html,
               "TTS data control visible": 'id="installBurmeseTtsData"' in html,
@@ -579,7 +579,9 @@ jobs:
           assert "resValue 'string', 'phaw_web_url', 'https://phaw-ai-v18-production.onrender.com/'" in gradle
           assert 'resValue "string", "phaw_web_url", "https://phaw-ai-v18-preview.onrender.com/"' in gradle
           assert 'webView.loadUrl(getString(R.string.phaw_web_url))' in activity
-          print("PASS: production and preview APKs load their matching website origins.")
+          assert '"phaw-ai-v18-production.onrender.com".equalsIgnoreCase(uri.getHost())' in activity
+          assert '"phaw-ai-v18-preview.onrender.com".equalsIgnoreCase(uri.getHost())' in activity
+          print("PASS: production and preview APKs load their matching website origins and stay inside the WebView.")
           PY
 
       - name: Validate voice language initialization order
