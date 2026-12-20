@@ -95,11 +95,8 @@ public class MainActivity extends Activity {
         if(webView!=null)webView.post(()->webView.evaluateJavascript("window.PhawTtsStatus&&window.PhawTtsStatus("+JSONObject.quote(burmeseTtsStatus)+")",null));
     }
     private void openTtsSettings(){
-        try{startActivity(new Intent(Settings.ACTION_TTS_SETTINGS));}
-        catch(Exception error){
-            try{startActivity(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA));}
-            catch(Exception ignored){burmeseTtsStatus="ဒီဖုန်းမှာ TTS Settings ကို ဖွင့်မရပါ။";publishTtsStatus();}
-        }
+        try{startActivity(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA));}
+        catch(Exception error){burmeseTtsStatus="ဒီဖုန်းမှာ TTS language data screen ကို ဖွင့်မရပါ။";publishTtsStatus();}
     }
     private boolean selectTtsVoice(String language){
         if(textToSpeech==null)return false;
