@@ -90,7 +90,8 @@ public class MainActivity extends Activity {
                 if(!locale.getLanguage().equalsIgnoreCase(voice.getLocale().getLanguage()))continue;
                 String name=voice.getName()==null?"":voice.getName();
                 if("my".equals(language)&&name.toLowerCase(Locale.ROOT).contains("nilar")){selected=voice;break;}
-                if(selected==null&&!voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))selected=voice;
+                Set<String> features=voice.getFeatures();
+                if(selected==null&&(features==null||!features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)))selected=voice;
             }
         }
         if(selected!=null){
