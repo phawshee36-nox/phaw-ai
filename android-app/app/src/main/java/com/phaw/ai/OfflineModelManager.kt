@@ -34,9 +34,10 @@ class OfflineModelManager(context: Context, private val listener: Listener) {
     private var historySeeded = false
 
     companion object {
-        const val MODEL_URL = "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B.litertlm"
+        const val MODEL_URL = "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/e6687177e00897731e7716267eebd4eba0dde7c2/Qwen3-0.6B.litertlm"
         const val MODEL_SHA256 = "c5f39b419192678c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108"
-        const val MIN_MODEL_BYTES = 600_000_000L
+        const val MODEL_BYTES = 613_722_264L
+        const val MIN_MODEL_BYTES = MODEL_BYTES
     }
 
     fun isModelDownloaded(): Boolean = modelFile.isFile && modelFile.length() >= MIN_MODEL_BYTES
@@ -50,48 +51,65 @@ class OfflineModelManager(context: Context, private val listener: Listener) {
                     initializeModel()
                     return@execute
                 }
-                modelFile.delete()
                 val temp = File(appContext.filesDir, modelFile.name + ".part")
-                temp.delete()
-                status("Offline AI မော်ဒယ် 614 MB ကို ဒေါင်းလုဒ်လုပ်နေသည်...")
-                val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 30000
-                    readTimeout = 120000
-                    instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "PhawAI-Android/1.8")
-                }
-                try {
-                    connection.connect()
-                    if (connection.responseCode !in 200..299) {
-                        throw IllegalStateException("Model download HTTP " + connection.responseCode)
+                var verified = false
+                var lastFailure: Exception? = null
+                for (attempt in 1..3) {
+                    if (closed) throw InterruptedException("Download cancelled")
+                    temp.delete()
+                    status("Offline AI မော်ဒယ် 614 MB ဒေါင်းလုဒ်လုပ်နေသည် · ကြိုးစားမှု " + attempt + "/3")
+                    val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 30000
+                        readTimeout = 180000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "PhawAI-Android/1.8")
+                        setRequestProperty("Accept-Encoding", "identity")
                     }
-                    val total = connection.contentLengthLong.takeIf { it > 0 } ?: MIN_MODEL_BYTES
-                    var downloaded = 0L
-                    connection.inputStream.use { input ->
-                        FileOutputStream(temp).use { output ->
-                            val buffer = ByteArray(1024 * 256)
-                            var count: Int
-                            var lastProgress = -1
-                            while (input.read(buffer).also { count = it } != -1) {
-                                if (closed) throw InterruptedException("Download cancelled")
-                                output.write(buffer, 0, count)
-                                downloaded += count
-                                val progress = ((downloaded * 100) / total).toInt().coerceIn(0, 99)
-                                if (progress != lastProgress) {
-                                    lastProgress = progress
-                                    status("Offline AI မော်ဒယ် ဒေါင်းလုဒ်လုပ်နေသည် · " + progress + "%")
+                    try {
+                        connection.connect()
+                        if (connection.responseCode !in 200..299) throw IllegalStateException("Model download HTTP " + connection.responseCode)
+                        val declared = connection.contentLengthLong
+                        if (declared > 0 && declared != MODEL_BYTES) throw IllegalStateException("Model server returned unexpected size: " + declared)
+                        var downloaded = 0L
+                        connection.inputStream.use { input ->
+                            FileOutputStream(temp).use { output ->
+                                val buffer = ByteArray(1024 * 256)
+                                var count: Int
+                                var lastProgress = -1
+                                while (input.read(buffer).also { count = it } != -1) {
+                                    if (closed) throw InterruptedException("Download cancelled")
+                                    output.write(buffer, 0, count)
+                                    downloaded += count
+                                    val progress = ((downloaded * 100) / MODEL_BYTES).toInt().coerceIn(0, 99)
+                                    if (progress != lastProgress) {
+                                        lastProgress = progress
+                                        status("Offline AI မော်ဒယ် ဒေါင်းလုဒ်လုပ်နေသည် · " + progress + "%")
+                                    }
                                 }
+                                output.fd.sync()
                             }
-                            output.fd.sync()
                         }
+                        if (downloaded != MODEL_BYTES || temp.length() != MODEL_BYTES) {
+                            throw IllegalStateException("Model download incomplete: " + downloaded + "/" + MODEL_BYTES + " bytes")
+                        }
+                        status("မော်ဒယ်ဖိုင် SHA-256 စစ်ဆေးနေသည်...")
+                        if (sha256(temp) != MODEL_SHA256) throw IllegalStateException("Model SHA-256 verification failed; retrying download")
+                        verified = true
+                        break
+                    } catch (error: Exception) {
+                        lastFailure = error
+                        temp.delete()
+                        if (attempt < 3) {
+                            status("ဒေါင်းလုဒ်မပြည့်စုံပါ · ပြန်ကြိုးစားနေသည်...")
+                            Thread.sleep(attempt * 1500L)
+                        }
+                    } finally {
+                        connection.disconnect()
                     }
-                } finally {
-                    connection.disconnect()
                 }
-                if (temp.length() < MIN_MODEL_BYTES) throw IllegalStateException("Downloaded model file is too small")
-                status("မော်ဒယ်ဖိုင် လုံခြုံမှုစစ်ဆေးနေသည်...")
-                if (sha256(temp) != MODEL_SHA256) throw IllegalStateException("Model SHA-256 verification failed")
+                if (!verified) throw IllegalStateException(lastFailure?.message ?: "Model download failed after 3 attempts")
+                if (modelFile.exists() && !modelFile.delete()) throw IllegalStateException("Cannot replace previous model file")
                 if (!temp.renameTo(modelFile)) throw IllegalStateException("Cannot move verified model file")
                 status("Offline AI မော်ဒယ် အဆင်သင့်။ စတင်ဖွင့်နေသည်...")
                 initializeModel()
