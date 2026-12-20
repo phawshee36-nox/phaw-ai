@@ -18,6 +18,7 @@ import android.provider.MediaStore;
 import android.widget.Toast;
 import android.speech.*;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
 import android.util.DisplayMetrics;
 import android.view.*;
 import android.webkit.*;
@@ -54,7 +55,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle savedInstanceState){
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(Color.rgb(23,17,31));getWindow().setNavigationBarColor(Color.rgb(16,13,22));
-        textToSpeech=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&textToSpeech!=null){ttsServiceAvailable=true;int r=textToSpeech.setLanguage(Locale.forLanguageTag("my-MM"));burmeseTtsAvailable=r>=TextToSpeech.LANG_AVAILABLE;if(!burmeseTtsAvailable){burmeseTtsStatus="မြန်မာ TTS voice data မရှိသေးပါ။ TTS အသံဒေတာ ထည့်သွင်းပါ။";}else{burmeseTtsStatus="မြန်မာ TTS language ကို အသုံးပြုနိုင်သည်။ အသံသဘာဝကျမှုကို လက်တွေ့စမ်းသပ်ရန်လိုသည်။";}if(webView!=null)webView.post(()->webView.evaluateJavascript("window.PhawTtsStatus&&window.PhawTtsStatus("+JSONObject.quote(burmeseTtsStatus)+")",null));}else{burmeseTtsStatus="Android TTS service မစတင်နိုင်ပါ။";}});
+        textToSpeech=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&textToSpeech!=null){ttsServiceAvailable=true;burmeseTtsAvailable=selectTtsVoice("my");if(!burmeseTtsAvailable){burmeseTtsStatus="မြန်မာ TTS voice data မရှိသေးပါ။ TTS အသံဒေတာ ထည့်သွင်းပါ။";}if(webView!=null)webView.post(()->webView.evaluateJavascript("window.PhawTtsStatus&&window.PhawTtsStatus("+JSONObject.quote(burmeseTtsStatus)+")",null));}else{burmeseTtsStatus="Android TTS service မစတင်နိုင်ပါ။";}});
         webView=new WebView(this);webView.setBackgroundColor(Color.rgb(16,13,22));
         WebSettings settings=webView.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setDatabaseEnabled(true);settings.setLoadsImagesAutomatically(true);settings.setMediaPlaybackRequiresUserGesture(false);settings.setSupportZoom(false);settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);
         webView.addJavascriptInterface(new NativeBridge(),"PhawNative");
@@ -79,9 +80,40 @@ public class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleAction(intent);}
     private void handleAction(Intent intent){if(intent==null)return;String action=intent.getAction();if("com.phaw.ai.SHARE_SCREEN_ONCE".equals(action)){intent.setAction(null);startScreenShareConsent();}else if("com.phaw.ai.REQUEST_MIC_PERMISSION".equals(action)){intent.setAction(null);requestAudioPermission();}else if("com.phaw.ai.START_VOICE_CHAT".equals(action)){intent.setAction(null);startVoiceAfterLoad=true;runPendingNativeVoice();}}
     private void runPendingNativeVoice(){if(startVoiceAfterLoad&&webPageReady&&webView!=null){startVoiceAfterLoad=false;webView.evaluateJavascript("window.startNativeVoiceFromAssistant && window.startNativeVoiceFromAssistant()",null);}}
+    private boolean selectTtsVoice(String language){
+        if(textToSpeech==null)return false;
+        Locale locale=Locale.forLanguageTag("en".equals(language)?"en-US":"my-MM");
+        Set<Voice> available=textToSpeech.getVoices();
+        Voice selected=null;
+        if(available!=null){
+            for(Voice voice:available){
+                if(!locale.getLanguage().equalsIgnoreCase(voice.getLocale().getLanguage()))continue;
+                String name=voice.getName()==null?"":voice.getName();
+                if("my".equals(language)&&name.toLowerCase(Locale.ROOT).contains("nilar")){selected=voice;break;}
+                if(selected==null&&!voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))selected=voice;
+            }
+        }
+        if(selected!=null){
+            textToSpeech.setVoice(selected);
+            if("my".equals(language)){
+                burmeseTtsAvailable=true;
+                burmeseTtsStatus=selected.getName().toLowerCase(Locale.ROOT).contains("nilar")
+                    ?"Microsoft Nilar Neural voice ကို အသုံးပြုနေသည်။"
+                    :"မြန်မာ voice အသုံးပြုနိုင်သည် · "+selected.getName()+" (Nilar Neural မဟုတ်ပါ)";
+            }
+            return true;
+        }
+        int result=textToSpeech.setLanguage(locale);
+        boolean supported=result!=TextToSpeech.LANG_MISSING_DATA&&result!=TextToSpeech.LANG_NOT_SUPPORTED;
+        if("my".equals(language)){
+            burmeseTtsAvailable=supported;
+            burmeseTtsStatus=supported?"မြန်မာ TTS language ရရှိသည်။ Nilar Neural voice ကို မတွေ့ပါ။":"မြန်မာ TTS voice data မရှိသေးပါ။";
+        }
+        return supported;
+    }
     private class NativeBridge{
         @JavascriptInterface public void startListening(String language){runOnUiThread(()->{pendingSpeechLanguage="en".equals(language)?"en":"my".equals(language)?"my":"auto";if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestAudioPermission();else beginSpeechRecognition(pendingSpeechLanguage);});}
-        @JavascriptInterface public void speakText(String text){runOnUiThread(()->{if(!ttsServiceAvailable||textToSpeech==null||text==null||text.trim().isEmpty()){if(webView!=null)webView.evaluateJavascript("window.PhawTtsStatus&&window.PhawTtsStatus("+JSONObject.quote(burmeseTtsStatus)+")",null);return;}boolean isBurmese=text.matches("(?s).*[\\u1000-\\u109F\\uAA60-\\uAA7F].*");Locale locale=Locale.forLanguageTag(isBurmese?"my-MM":"en-US");int languageResult=textToSpeech.setLanguage(locale);if(languageResult==TextToSpeech.LANG_MISSING_DATA||languageResult==TextToSpeech.LANG_NOT_SUPPORTED){String message=isBurmese?"ဒီဖုန်းမှာ မြန်မာ TTS voice data မရှိပါ။":"ဒီဖုန်းမှာ English TTS voice data မရှိပါ။";if(webView!=null)webView.evaluateJavascript("window.PhawTtsStatus&&window.PhawTtsStatus("+JSONObject.quote(message)+")",null);return;}textToSpeech.speak(text,TextToSpeech.QUEUE_FLUSH,null,"phaw-answer");});}
+        @JavascriptInterface public void speakText(String text){runOnUiThread(()->{if(!ttsServiceAvailable||textToSpeech==null||text==null||text.trim().isEmpty()){if(webView!=null)webView.evaluateJavascript("window.PhawTtsStatus&&window.PhawTtsStatus("+JSONObject.quote(burmeseTtsStatus)+")",null);return;}boolean isBurmese=text.matches("(?s).*[\\u1000-\\u109F\\uAA60-\\uAA7F].*");if(!selectTtsVoice(isBurmese?"my":"en")){String message=isBurmese?"ဒီဖုန်းမှာ မြန်မာ TTS voice data မရှိပါ။":"ဒီဖုန်းမှာ English TTS voice data မရှိပါ။";if(webView!=null)webView.evaluateJavascript("window.PhawTtsStatus&&window.PhawTtsStatus("+JSONObject.quote(message)+")",null);return;}textToSpeech.speak(text,TextToSpeech.QUEUE_FLUSH,null,"phaw-answer");});}
         @JavascriptInterface public boolean isBurmeseTtsAvailable(){return burmeseTtsAvailable;}
         @JavascriptInterface public void stopSpeaking(){runOnUiThread(()->{if(textToSpeech!=null)textToSpeech.stop();});}
         @JavascriptInterface public void stopListening(){runOnUiThread(()->stopSpeechRecognizer());}
