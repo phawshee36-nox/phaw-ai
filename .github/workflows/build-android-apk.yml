@@ -470,7 +470,7 @@ jobs:
               "TTS status bridge": "getBurmeseTtsStatus" in java and "PhawTtsStatus" in html,
               "Native TTS selects locale from each reply": "isBurmeseTtsAvailable" in java and "window.PhawNative.speakText(lastSpokenText)" in html and "isBurmeseTtsAvailable()" not in html,
               "Unsupported Burmese TTS does not silently fall back to another language": "textToSpeech.setLanguage(Locale.getDefault())" not in java,
-              "TTS reports missing Burmese voice data": "မြန်မာ TTS အသံဒေတာ မရှိသေးပါ" in html,
+              "Native TTS reports missing Burmese voice data": "ဒီဖုန်းမှာ မြန်မာ TTS voice data မရှိပါ။" in java,
               "TTS data control visible": 'id="installBurmeseTtsData"' in html,
               "Cloud STT failure falls back to Android speech recognition": "startNativeSpeechFallback('Cloud အသံပြောင်းစနစ် မအောင်မြင်ပါ" in html,
           }
