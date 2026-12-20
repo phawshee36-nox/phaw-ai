@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
     private void runPendingNativeVoice(){if(startVoiceAfterLoad&&webPageReady&&webView!=null){startVoiceAfterLoad=false;webView.evaluateJavascript("window.startNativeVoiceFromAssistant && window.startNativeVoiceFromAssistant()",null);}}
     private boolean selectTtsVoice(String language){
         if(textToSpeech==null)return false;
-        Locale locale=Locale.forLanguageTag("en".equals(language)?"en-US":"my-MM");
+        Locale locale="en".equals(language)?Locale.forLanguageTag("en-US"):Locale.forLanguageTag("my-MM");
         Set<Voice> available=textToSpeech.getVoices();
         Voice selected=null;
         if(available!=null){
