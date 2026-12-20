@@ -1,4 +1,4 @@
-name: Build Phaw AI Android APK
+name: Build Phaw AI Android APK - v1.8 validation
 
 concurrency:
   group: phaw-android-${{ github.ref }}
