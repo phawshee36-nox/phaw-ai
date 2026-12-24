@@ -19,6 +19,26 @@ verify_apk() {
   fi
 
   adb wait-for-device
+  # The emulator runner can report a connected device before Android's
+  # Package Manager is ready. Wait for the full boot and package service.
+  local boot_ready=0
+  for attempt in $(seq 1 90); do
+    local boot_state
+    boot_state="$(adb_shell getprop sys.boot_completed 2>/dev/null || true)"
+    if [[ "${boot_state}" == "1" ]] && adb_shell cmd package list packages >/dev/null 2>&1; then
+      boot_ready=1
+      break
+    fi
+    echo "Waiting for Android boot/package service (${attempt}/90; boot=${boot_state:-unknown})"
+    sleep 2
+  done
+  if [[ "${boot_ready}" -ne 1 ]]; then
+    echo "Android Package Manager did not become ready after 180 seconds"
+    adb devices -l || true
+    adb logcat -d -v time | tail -n 300 || true
+    return 1
+  fi
+
   local installed=0
   for attempt in 1 2 3; do
     echo "${label} APK install attempt ${attempt}/3"
