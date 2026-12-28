@@ -349,7 +349,7 @@ jobs:
             await uploadButton.onclick();
             assert.equal(fakeInput.clickCount,1,'upload button must open the file picker');
             assert.equal(uploadContext.pendingDocument.name,'notes.txt');
-            assert.match(uploadContext.pendingDocument.text,/စကောကရင်/);
+            assert.match(uploadContext.pendingDocument.text,/English/);
             assert.equal(preview.style.display,'block','successful upload must show the document preview');
             assert.match(previewName.textContent,/notes.txt/);
             assert.match(uploadStatus,/ဖိုင်ဖတ်ပြီးပါပြီ/);
