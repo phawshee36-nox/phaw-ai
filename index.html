@@ -690,7 +690,7 @@ async function speakAnswer(text,force=false){
    const audio=new Audio(activeSpeechObjectUrl);activeSpeechAudio=audio;
    audio.playbackRate=Number(document.getElementById('speechRate')?.value||1);
    audio.onended=()=>{if(activeSpeechAudio===audio)activeSpeechAudio=null;if(activeSpeechObjectUrl){URL.revokeObjectURL(activeSpeechObjectUrl);activeSpeechObjectUrl=''}setVoiceStatus('Neural အသံဖတ်ပြီးပါပြီ။')};
-   audio.onerror=()=>{if(activeSpeechAudio===audio)activeSpeechAudio=null;if(activeSpeechObjectUrl){URL.revokeObjectURL(activeSpeechObjectUrl);activeSpeechObjectUrl=''}setVoiceStatus('Neural အသံဖိုင်ကို ဖွင့်မရပါ။')};
+   audio.onerror=()=>{if(activeSpeechAudio===audio)activeSpeechAudio=null;if(activeSpeechObjectUrl){URL.revokeObjectURL(activeSpeechObjectUrl);activeSpeechObjectUrl=''}if(window.PhawNative?.speakText){setVoiceStatus('Cloud အသံဖွင့်မရပါ · ဖုန်း TTS ဖြင့် အစားထိုးဖတ်နေသည်။');window.PhawNative.speakText(lastSpokenText)}else setVoiceStatus('Neural အသံဖိုင်ကို ဖွင့်မရပါ။')};
    await audio.play();
    setVoiceStatus(language==='my'?'Microsoft Nilar Neural အသံဖြင့် ဖတ်နေသည်...':'Microsoft Jenny Neural အသံဖြင့် ဖတ်နေသည်...');
    return;
@@ -747,8 +747,7 @@ document.getElementById('sendBtn').onclick = async () => {
       const content=x.imageData?[{type:'text',text:textContent||'ဒီပုံကို ကြည့်ပြီး ရှင်းပြပါ။'},{type:'image_url',image_url:{url:x.imageData}}]:textContent;
       return {role:x.role==='bot'?'assistant':'user',content};
     });
-    const response=await fetch('https://phaw-ai.phawshee903.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,context:assistantContext,searchQuery:webSearchEnabled&&!imageData?v:''})});
-    const data=await response.json();if(!response.ok)throw new Error(data.details||data.error||'API Error');
+    const data=await workerPost({messages,context:assistantContext,searchQuery:webSearchEnabled&&!imageData?v:''});
     const answer=data.choices?.[0]?.message?.content;
     if(!answer)throw new Error('AI အဖြေမရရှိပါ');
     let answerText=Array.isArray(answer)?answer.map(x=>x.text||'').join('\n'):String(answer);
