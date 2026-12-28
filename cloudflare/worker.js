@@ -18,7 +18,7 @@ export default { async fetch(request, env) {
  const headers={"Content-Type":"application/json; charset=utf-8","Access-Control-Allow-Origin":origin||"https://phaw-ai.onrender.com","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type","Vary":"Origin","Cache-Control":"no-store"};
  const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
  if(request.method==="OPTIONS") return new Response(null,{headers});
- if(request.method==="GET") return reply({status:"online",name:"Phaw",version:"1.24",cloudSync:true,vision:true,cloudSpeech:Boolean(env.PHAW_TTS_API_KEY),speechOutput:"microsoft-azure-neural",speechVoice:"my-MM-NilarNeural",speechRegion:env.PHAW_TTS_REGION||"southeastasia",model:"@cf/openai/whisper-large-v3-turbo",speechInput:"base64",speechLanguage:"auto-or-my-or-en",speechTask:"transcribe"});
+ if(request.method==="GET") return reply({status:"online",name:"Phaw",version:"1.25",cloudSync:true,vision:true,cloudSpeech:Boolean(env.PHAW_TTS_API_KEY),speechOutput:"microsoft-azure-neural",speechVoice:"my-MM-NilarNeural",speechRegion:env.PHAW_TTS_REGION||"southeastasia",model:"@cf/openai/whisper-large-v3-turbo",speechInput:"base64",speechLanguage:"auto-or-my-or-en",speechTask:"transcribe"});
  if(request.method!=="POST") return reply({error:"Method not allowed"},405);
  try {
   const body=await request.json();
@@ -146,7 +146,7 @@ export default { async fetch(request, env) {
    if(!parts.some(p=>p.type==="text")||!parts.some(p=>p.type==="image_url")) throw new Error("Image message must include text and an image");
    return {role:m.role,content:parts};
   });
-  const baseSystem="You are Phaw, a careful multimodal personal AI assistant. Reply in Burmese when the user speaks Burmese. If the user writes in S'gaw Karen, respond in S'gaw Karen when you can do so reliably; if uncertain, say so rather than inventing wording. Reply in the user's language when practical. For every image, inspect the entire image carefully. Read visible Burmese and English text as accurately as possible, describe only details actually visible, distinguish uncertain text from readable text, and never invent unreadable words or hidden objects. For screenshots, identify the app, visible controls, messages and current state; guide the user step by step. If the image is blurry or text is too small, explicitly ask for a clearer crop.";
+  const baseSystem="You are Phaw, a careful multimodal personal AI assistant. Support Burmese and English only. Reply in Burmese when the user speaks Burmese and in English when the user speaks English. If asked to use another language, explain that only Burmese and English are supported. For every image, inspect the entire image carefully. Read visible Burmese and English text as accurately as possible, describe only details actually visible, distinguish uncertain text from readable text, and never invent unreadable words or hidden objects. For screenshots, identify the app, visible controls, messages and current state; guide the user step by step. If the image is blurry or text is too small, explicitly ask for a clearer crop.";
   const userContext=typeof body.context==="string"?body.context.slice(0,12000):"";
   const wantsWebSearch=typeof body.searchQuery==="string"&&body.searchQuery.trim().length>0;
   const currentYangonDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Yangon",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());

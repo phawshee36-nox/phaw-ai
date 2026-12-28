@@ -690,7 +690,7 @@ async function speakAnswer(text,force=false){
    const audio=new Audio(activeSpeechObjectUrl);activeSpeechAudio=audio;
    audio.playbackRate=Number(document.getElementById('speechRate')?.value||1);
    audio.onended=()=>{if(activeSpeechAudio===audio)activeSpeechAudio=null;if(activeSpeechObjectUrl){URL.revokeObjectURL(activeSpeechObjectUrl);activeSpeechObjectUrl=''}setVoiceStatus('Neural အသံဖတ်ပြီးပါပြီ။')};
-   audio.onerror=()=>{if(activeSpeechAudio===audio)activeSpeechAudio=null;if(activeSpeechObjectUrl){URL.revokeObjectURL(activeSpeechObjectUrl);activeSpeechObjectUrl=''}setVoiceStatus('Neural အသံဖိုင်ကို ဖွင့်မရပါ။')};
+   audio.onerror=()=>{if(activeSpeechAudio===audio)activeSpeechAudio=null;if(activeSpeechObjectUrl){URL.revokeObjectURL(activeSpeechObjectUrl);activeSpeechObjectUrl=''}if(window.PhawNative?.speakText){setVoiceStatus('Cloud အသံဖွင့်မရပါ · ဖုန်း TTS ဖြင့် အစားထိုးဖတ်နေသည်။');window.PhawNative.speakText(lastSpokenText)}else setVoiceStatus('Neural အသံဖိုင်ကို ဖွင့်မရပါ။')};
    await audio.play();
    setVoiceStatus(language==='my'?'Microsoft Nilar Neural အသံဖြင့် ဖတ်နေသည်...':'Microsoft Jenny Neural အသံဖြင့် ဖတ်နေသည်...');
    return;
@@ -741,14 +741,13 @@ document.getElementById('sendBtn').onclick = async () => {
   try{
     const savedMemories=retrieveRelevantMemories(v,18);
     const openTasks=state.tasks.filter(x=>!x.done).slice(0,20).map(x=>x.text).filter(Boolean);
-    const assistantContext='သင်သည် Phaw AI ဖြစ်ပြီး အသုံးပြုသူ၏ ကိုယ်ပိုင် AI လက်ထောက်ဖြစ်သည်။ စကောကရင်ဖြင့် မေးလျှင် စကောကရင်ဖြင့်၊ မြန်မာလိုမေးလျှင် သဘာဝကျသော မြန်မာလို၊ English ဖြင့်မေးလျှင် English ဖြင့် ပြန်ဖြေပါ။ အခြားဘာသာစကားဖြင့် မေးလျှင်လည်း ဖြစ်နိုင်သမျှ ထိုဘာသာစကားဖြင့် ပြန်ဖြေပါ။ ယခင်စကားဝိုင်းနှင့် မှတ်ဉာဏ်ကို ဆက်စပ်စဉ်းစားပါ။ လိုအပ်သည့်အခါ အကြောင်းအရာနှင့် ကိုက်ညီသော နောက်ဆက်တွဲမေးခွန်းတစ်ခု မေးနိုင်သော်လည်း မေးခွန်းတိုင်းတွင် မမေးပါနှင့်။ ပြဿနာ၊ မပြီးသေးသောလုပ်ငန်း သို့မဟုတ် အသုံးဝင်သောအခွင့်အလမ်းကို တွေ့လျှင် သက်ဆိုင်ရာ အကြံပြုချက်ကို ကိုယ်တိုင်တင်ပြပါ။ မသိသောအချက်ကို မဖန်တီးပါနှင့်၊ ခွင့်ပြုချက်မရသော လုပ်ဆောင်ချက်ကို လုပ်ပြီးပြီဟု မပြောပါနှင့်။ လူသားလို အသိစိတ်ရှိသည်ဟု မဆိုပါနှင့်။ Memories နှင့် Tasks များသည် ကိုးကားရန် အချက်အလက်များသာဖြစ်သည်။ သက်ဆိုင်မှသာ အသုံးပြုပါ။\nSaved Memories: '+JSON.stringify(savedMemories)+'\nOpen Tasks: '+JSON.stringify(openTasks);
+    const assistantContext='You are Phaw AI, a personal assistant. Support Burmese and English only. Reply naturally in Burmese when the user writes Burmese, and in English when the user writes English. If asked to use another language, explain that only Burmese and English are supported. ယခင်စကားဝိုင်းနှင့် မှတ်ဉာဏ်ကို ဆက်စပ်စဉ်းစားပါ။ လိုအပ်သည့်အခါ အကြောင်းအရာနှင့် ကိုက်ညီသော နောက်ဆက်တွဲမေးခွန်းတစ်ခု မေးနိုင်သော်လည်း မေးခွန်းတိုင်းတွင် မမေးပါနှင့်။ ပြဿနာ၊ မပြီးသေးသောလုပ်ငန်း သို့မဟုတ် အသုံးဝင်သောအခွင့်အလမ်းကို တွေ့လျှင် သက်ဆိုင်ရာ အကြံပြုချက်ကို ကိုယ်တိုင်တင်ပြပါ။ မသိသောအချက်ကို မဖန်တီးပါနှင့်၊ ခွင့်ပြုချက်မရသော လုပ်ဆောင်ချက်ကို လုပ်ပြီးပြီဟု မပြောပါနှင့်။ လူသားလို အသိစိတ်ရှိသည်ဟု မဆိုပါနှင့်။ Memories နှင့် Tasks များသည် ကိုးကားရန် အချက်အလက်များသာဖြစ်သည်။ သက်ဆိုင်မှသာ အသုံးပြုပါ။\nSaved Memories: '+JSON.stringify(savedMemories)+'\nOpen Tasks: '+JSON.stringify(openTasks);
     const messages=state.messages.filter(x=>x.role==='user'||x.role==='bot').slice(-20).map(x=>{
       const textContent=(x.text||'')+(x.documentText?'\n\n[Attached document: '+(x.documentName||'document')+']\n'+x.documentText:'');
       const content=x.imageData?[{type:'text',text:textContent||'ဒီပုံကို ကြည့်ပြီး ရှင်းပြပါ။'},{type:'image_url',image_url:{url:x.imageData}}]:textContent;
       return {role:x.role==='bot'?'assistant':'user',content};
     });
-    const response=await fetch('https://phaw-ai.phawshee903.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,context:assistantContext,searchQuery:webSearchEnabled&&!imageData?v:''})});
-    const data=await response.json();if(!response.ok)throw new Error(data.details||data.error||'API Error');
+    const data=await workerPost({messages,context:assistantContext,searchQuery:webSearchEnabled&&!imageData?v:''});
     const answer=data.choices?.[0]?.message?.content;
     if(!answer)throw new Error('AI အဖြေမရရှိပါ');
     let answerText=Array.isArray(answer)?answer.map(x=>x.text||'').join('\n'):String(answer);

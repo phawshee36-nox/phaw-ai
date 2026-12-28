@@ -20,7 +20,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -46,7 +46,7 @@ jobs:
           response="$(curl -fsS https://phaw-ai.phawshee903.workers.dev/)"
           echo "$response"
           echo "$response" | grep -q '"status":"online"'
-          echo "$response" | grep -q '"version":"1.24"'
+          echo "$response" | grep -q '"version":"1.25"'
 
       - name: Smoke-test Cloud Sync and Burmese speech endpoint
         run: |
@@ -91,30 +91,33 @@ jobs:
           except urllib.error.HTTPError as error:
               body = error.read().decode(errors="replace")
               if error.code == 403 and ("1010" in body or "Sorry, you have been blocked" in body):
-                  print("Live Nilar TTS smoke test skipped: Cloudflare edge blocked this hosted CI runner (403/1010); mocked synthesis contract test still runs.")
+                  print("Live Nilar TTS check deferred to Android emulator: Cloudflare edge blocked this hosted CI runner (403/1010).")
               else:
-                  raise AssertionError(f"Live Microsoft Nilar Neural TTS failed: HTTP {error.code} {body}") from error
+                  raise AssertionError(f"Live Microsoft Neural TTS failed: HTTP {error.code} {body}") from error
 
-              status, body = post({"messages":[{"role":"user","content":"မြန်မာလို အဆင်ပြေပါတယ် ဟုသာ ဖြေပါ။"}]})
-              if status == 402 and ("available credits" in body or "in-flight requests" in body):
-                  print("Live AI chat smoke test skipped: OpenRouter credits are temporarily unavailable; local Worker and UI contract tests continue.")
+          status, body = post({"messages":[{"role":"user","content":"မြန်မာလို အဆင်ပြေပါတယ် ဟုသာ ဖြေပါ။"}]})
+          if status == 402 and ("available credits" in body or "in-flight requests" in body):
+              print("Live AI chat check blocked by provider credit limit; local Worker contract tests continue.")
+          elif status == 403 and ("1010" in body or "Sorry, you have been blocked" in body):
+              print("Live AI chat check deferred: Cloudflare edge blocked this hosted CI runner (403/1010).")
+          else:
+              assert status == 200, f"AI chat smoke test failed: {status} {body}"
+              chat = json.loads(body)
+              choices = chat.get("choices") or []
+              assert choices and isinstance(choices[0].get("message",{}).get("content"),str) and choices[0]["message"]["content"].strip(), f"AI chat returned no answer: {body}"
+              print("Live OpenRouter chat smoke test passed.")
+
+          req = urllib.request.Request(base + "/", data=json.dumps({"action":"google-sync:get","credential":"invalid-test-token"}).encode(), headers={"Content-Type":"application/json","Origin":"https://phaw-ai-v18-preview.onrender.com","Referer":"https://phaw-ai-v18-preview.onrender.com/"}, method="POST")
+          try:
+              with urllib.request.urlopen(req, timeout=30) as response:
+                  raise AssertionError(f"Invalid Google token unexpectedly accepted: HTTP {response.status}")
+          except urllib.error.HTTPError as error:
+              body = error.read().decode()
+              if error.code == 403 and ("1010" in body or "Sorry, you have been blocked" in body):
+                  print("Live Google token rejection check deferred: Cloudflare edge blocked this hosted CI runner (403/1010).")
               else:
-                  assert status == 200, f"AI chat smoke test failed: {status} {body}"
-                  chat = json.loads(body)
-                  choices = chat.get("choices") or []
-                  assert choices and isinstance(choices[0].get("message",{}).get("content"),str) and choices[0]["message"]["content"].strip(), f"AI chat returned no answer: {body}"
-                  print("Cloud Sync, Whisper speech and OpenRouter chat smoke tests passed.")
-              req = urllib.request.Request(base + "/", data=json.dumps({"action":"google-sync:get","credential":"invalid-test-token"}).encode(), headers={"Content-Type":"application/json","Origin":"https://phaw-ai-v18-preview.onrender.com","Referer":"https://phaw-ai-v18-preview.onrender.com/"}, method="POST")
-              try:
-                  with urllib.request.urlopen(req, timeout=30) as response:
-                      raise AssertionError(f"Invalid Google token unexpectedly accepted: HTTP {response.status}")
-              except urllib.error.HTTPError as error:
-                  body = error.read().decode()
-                  if error.code == 403 and ("1010" in body or "Sorry, you have been blocked" in body):
-                      print("Live Google token rejection check skipped: Cloudflare edge blocked the hosted CI runner (403/1010); isolated Worker security checks run in the next step.")
-                  else:
-                      assert error.code == 401, f"Google sync auth expected 401, got {error.code}: {body}"
-                      print("Google sync rejects invalid identity tokens.")
+                  assert error.code == 401, f"Google sync auth expected 401, got {error.code}: {body}"
+                  print("Google sync rejects invalid identity tokens.")
           PY
 
       - name: Run isolated Cloudflare Worker request-contract tests
@@ -129,7 +132,7 @@ jobs:
           const get = await worker.fetch(new Request("https://worker.test/"), {}, {});
           const health = await get.json();
           assert.equal(health.status, "online");
-          assert.equal(health.version, "1.24");
+          assert.equal(health.version, "1.25");
           const wav = Buffer.alloc(2048);
           wav.write("RIFF",0); wav.write("WAVE",8);
           const audio = wav.toString("base64");
@@ -251,7 +254,7 @@ jobs:
               "Sign-out clears shared active state": "leaveGoogleAccountStorage();" in html and "localStorage.removeItem(ACTIVE_ACCOUNT_KEY)" in account_helpers,
               "Memory retrieval ranks keyword matches": "body.includes(t)" in memory_function and "retrieveRelevantMemories(v,18)" in html,
               "Explicit memory capture is wired": "extractExplicitMemory(v)" in html and "state.memories.unshift" in html,
-              "AI replies follow S'gaw Karen, Burmese and English": "စကောကရင်ဖြင့် မေးလျှင် စကောကရင်ဖြင့်" in html and "English ဖြင့်မေးလျှင် English" in html,
+              "AI replies support Burmese and English only": "Support Burmese and English only" in html,
           }
           for name, ok in checks.items():
               print(("PASS" if ok else "FAIL") + ": " + name)
@@ -301,10 +304,10 @@ jobs:
               out.write(document_function)
               out.write("""
           (async()=>{
-            const sample={name:'notes.txt',size:32,text:async()=> 'Memory note: မြန်မာစာ နှင့် စကောကရင်'};
+            const sample={name:'notes.txt',size:32,text:async()=> 'Memory note: မြန်မာစာ နှင့် English'};
             const parsed=await readDocumentFile(sample);
             assert.equal(parsed.name,'notes.txt');
-            assert.match(parsed.text,/စကောကရင်/);
+            assert.match(parsed.text,/English/);
             await assert.rejects(()=>readDocumentFile({name:'payload.exe',size:10,text:async()=>'no'}),/PDF၊ TXT/);
             await assert.rejects(()=>readDocumentFile({name:'large.txt',size:8*1024*1024+1,text:async()=>'no'}),/8MB/);
             await assert.rejects(()=>readDocumentFile({name:'empty.txt',size:0,text:async()=>''}),/ဖတ်ရှုနိုင်သော စာသား/);
@@ -345,11 +348,11 @@ jobs:
           };
           vm.runInNewContext(upload_ui,uploadContext);
           (async()=>{
-            fakeInput.files=[{name:'notes.txt',size:40,text:async()=> 'စမ်းသပ်စာသား — မြန်မာစာ နှင့် စကောကရင်'}];
+            fakeInput.files=[{name:'notes.txt',size:40,text:async()=> 'စမ်းသပ်စာသား — မြန်မာစာ နှင့် English'}];
             await uploadButton.onclick();
             assert.equal(fakeInput.clickCount,1,'upload button must open the file picker');
             assert.equal(uploadContext.pendingDocument.name,'notes.txt');
-            assert.match(uploadContext.pendingDocument.text,/စကောကရင်/);
+            assert.match(uploadContext.pendingDocument.text,/English/);
             assert.equal(preview.style.display,'block','successful upload must show the document preview');
             assert.match(previewName.textContent,/notes.txt/);
             assert.match(uploadStatus,/ဖိုင်ဖတ်ပြီးပါပြီ/);
@@ -375,12 +378,12 @@ jobs:
           stateForMemoryTest = {memories:[
             {text:'The user likes cedar wood', date:1},
             {text:'မြန်မာစာ လေ့လာနေသည်', date:2},
-            {text:'စကောကရင် ဘာသာစကားကို နားလည်ရန်', date:3}
+            {text:'English ဘာသာစကားကို နားလည်ရန်', date:3}
           ]};
           assert.ok(retrieveRelevantMemories('cedar').some(x=>x.includes('cedar wood')));
           assert.ok(retrieveRelevantMemories('မြန်မာစာ').some(x=>x.includes('မြန်မာစာ')));
-          assert.ok(retrieveRelevantMemories('စကောကရင်').some(x=>x.includes('စကောကရင်')));
-          console.log('PASS: English, Burmese and S’gaw Karen memory keyword retrieval');
+          assert.ok(retrieveRelevantMemories('English').some(x=>x.includes('English')));
+          console.log('PASS: English and Burmese memory keyword retrieval');
           """)
           PY
           node /tmp/phaw-memory-account-test.js
@@ -524,6 +527,9 @@ jobs:
           floating = open("android-app/app/src/main/java/com/phaw/ai/FloatingAssistantService.java", encoding="utf-8").read()
           html = open("index.html", encoding="utf-8").read()
           checks = {
+              "TTS service failure is surfaced to UI": "publishTtsStatus();" in java and "Android TTS service မစတင်နိုင်ပါ" in java,
+              "TTS settings fallback is available": "TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA" in java and "openTtsSettings()" in java,
+              "TTS synthesis return errors are handled": "result==TextToSpeech.ERROR" in java,
               "Android requests Burmese TTS locale": 'Locale.forLanguageTag("my-MM")' in java,
               "Missing Burmese voice data reported": "မြန်မာ TTS voice data မရှိသေးပါ" in java,
               "Native TTS data installer": "ACTION_INSTALL_TTS_DATA" in java,
@@ -569,7 +575,7 @@ jobs:
               "Whisper large-v3-turbo selected": '@cf/openai/whisper-large-v3-turbo' in worker,
               "Whisper receives documented base64 audio string": 'whisperInput={audio}' in worker,
               "Worker reports base64 speech input": 'speechInput:"base64"' in worker,
-              "Online assistant has cautious S'gaw Karen guidance": "S'gaw Karen" in worker,
+              "Online assistant supports only Burmese and English": "Support Burmese and English only" in worker,
               "Burmese Whisper language hint": 'whisperInput.language=requestedLanguage' in worker and 'requestedLanguage==="my"' in worker,
               "Burmese transcript is returned as text": "text:transcript" in worker and "language:result?.transcription_info?.language" in worker,
               "Voice language selector": 'id="voiceLanguageSelect"' in html,
@@ -588,8 +594,14 @@ jobs:
           source = Path("android-app/app/src/main/java/com/phaw/ai/OfflineModelManager.kt").read_text()
           expected = "c5f39b419192678c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108"
           assert expected in source, "Offline Qwen3 SHA-256 does not match the published 614 MB model artifact"
-          assert "MIN_MODEL_BYTES = 600_000_000L" in source, "Offline model size guard is missing"
-          print("PASS: Offline Qwen3 model checksum and size guard match the published artifact.")
+          assert "MODEL_BYTES = 613_722_264L" in source, "Exact published model byte length is missing"
+          assert "e6687177e00897731e7716267eebd4eba0dde7c2" in source, "Model URL must be pinned to the verified immutable revision"
+          assert "for (attempt in 1..5)" in source, "Interrupted or corrupted model downloads must be retried five times"
+          assert "downloaded != MODEL_BYTES" in source, "Downloaded model length must be verified exactly"
+          assert "sha256(temp) != MODEL_SHA256" in source, "Downloaded model checksum must be verified before activation"
+          assert 'setRequestProperty("Range", "bytes=" + offset + "-")' in source, "Interrupted model downloads must resume with HTTP Range"
+          assert "StatFs(appContext.filesDir.absolutePath).availableBytes" in source, "Offline model download must check available storage"
+          print("PASS: Pinned Qwen3 revision, exact 613,722,264-byte length, retries, and SHA-256 verification are enforced.")
           PY
 
       - name: Validate on-device offline AI implementation
@@ -612,7 +624,7 @@ jobs:
               "Offline answer callback": "PhawOfflineAnswer" in html and "PhawOfflineStatus" in html,
               "Offline AI receives local chat memory": "buildContextPrompt" in kotlin and "contextJson" in activity,
               "Offline AI receives memories and tasks": "memories:state.memories.slice(-8)" in html and "tasks:state.tasks.slice(-8)" in html,
-              "Offline assistant has cautious S'gaw Karen guidance": "S'gaw Karen" in kotlin,
+              "Offline assistant supports only Burmese and English": "Support Burmese (my-MM) and English (en-US) only" in kotlin,
               "Java and Kotlin JVM targets aligned": "targetCompatibility JavaVersion.VERSION_17" in gradle and "jvmTarget = '17'" in gradle,
           }
           for name, ok in checks.items():
@@ -752,7 +764,7 @@ jobs:
           const source = html.slice(start, end);
           const sandbox = {state:{memories:[
             {text:"အသုံးပြုသူ၏ အမည်မှာ Nox ဖြစ်သည်",date:10},
-            {text:"Phaw AI တွင် မြန်မာနှင့် စကောကရင် ဘာသာစကားလိုအပ်သည်",date:20},
+            {text:"Phaw AI တွင် မြန်မာနှင့် အင်္ဂလိပ် ဘာသာစကားလိုအပ်သည်",date:20},
             {text:"ရေရှည်မှတ်ဉာဏ်ကို အရေးကြီးဆုံးထားရန်",date:30}
           ]}};
           vm.runInNewContext(source + "; globalThis.api={extractExplicitMemory,retrieveRelevantMemories};", sandbox);
@@ -777,7 +789,7 @@ jobs:
           retention-days: 30
 
       - name: Install and launch production and preview APKs in Android emulator
-        timeout-minutes: 30
+        timeout-minutes: 60
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
           PHAW_WORKSPACE: ${{ github.workspace }}
@@ -788,7 +800,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data -memory 4096
           disable-animations: true
           script: bash "$GITHUB_WORKSPACE/.github/scripts/verify-preview-apk.sh"
 
