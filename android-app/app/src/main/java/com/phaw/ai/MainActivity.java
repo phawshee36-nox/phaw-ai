@@ -20,6 +20,7 @@ import android.speech.*;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
 import android.util.DisplayMetrics;
+import android.util.Log;
 import android.view.*;
 import android.webkit.*;
 import android.graphics.Color;
@@ -51,10 +52,13 @@ public class MainActivity extends Activity {
     private final ExecutorService network=Executors.newSingleThreadExecutor();
     private final BroadcastReceiver screenResultReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){screenCapturePending=false;String answer=intent.getStringExtra("answer");showScreenAnswer(answer==null?"Screen အဖြေမရရှိပါ။":answer);}};
     private boolean receiverRegistered=false;
+    private boolean offlineSmokePromptSent=false;
 
     @Override protected void onCreate(Bundle savedInstanceState){
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(Color.rgb(23,17,31));getWindow().setNavigationBarColor(Color.rgb(16,13,22));
+        final boolean runOfflineSmokeTest=BuildConfig.DEBUG&&getIntent()!=null&&getIntent().getBooleanExtra("phaw_test_offline",false);
+        final boolean runCloudTtsSmokeTest=BuildConfig.DEBUG&&getIntent()!=null&&getIntent().getBooleanExtra("phaw_test_cloud_tts",false);
         textToSpeech=new TextToSpeech(this,status->{
             if(status==TextToSpeech.SUCCESS&&textToSpeech!=null){
                 ttsServiceAvailable=true;
@@ -71,10 +75,21 @@ public class MainActivity extends Activity {
         WebSettings settings=webView.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setDatabaseEnabled(true);settings.setLoadsImagesAutomatically(true);settings.setMediaPlaybackRequiresUserGesture(false);settings.setSupportZoom(false);settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);
         webView.addJavascriptInterface(new NativeBridge(),"PhawNative");
         offlineModelManager=new OfflineModelManager(this,new OfflineModelManager.Listener(){
-            @Override public void onStatus(String message){if(webView!=null)webView.evaluateJavascript("window.PhawOfflineStatus&&window.PhawOfflineStatus("+JSONObject.quote(message)+")",null);}
-            @Override public void onAnswer(String message){if(webView!=null)webView.evaluateJavascript("window.PhawOfflineAnswer&&window.PhawOfflineAnswer("+JSONObject.quote(message)+")",null);}
+            @Override public void onStatus(String message){
+                if(runOfflineSmokeTest){
+                    Log.i("PhawOfflineTest","STATUS:"+message);
+                    if(!offlineSmokePromptSent&&message.contains("Offline AI အဆင်သင့်ဖြစ်ပါပြီ")){
+                        offlineSmokePromptSent=true;
+                        handler.postDelayed(()->{if(offlineModelManager!=null)offlineModelManager.send("Reply briefly in Burmese: Phaw offline test.",null);},1200);
+                    }
+                }
+                if(webView!=null)webView.evaluateJavascript("window.PhawOfflineStatus&&window.PhawOfflineStatus("+JSONObject.quote(message)+")",null);
+            }
+            @Override public void onAnswer(String message){
+                if(runOfflineSmokeTest)Log.i("PhawOfflineTest","ANSWER:"+message);
+                if(webView!=null)webView.evaluateJavascript("window.PhawOfflineAnswer&&window.PhawOfflineAnswer("+JSONObject.quote(message)+")",null);
+            }
         });
-        if(offlineModelManager.isModelDownloaded())offlineModelManager.downloadAndLoad();
         webView.setWebViewClient(new WebViewClient(){@Override public void onPageFinished(WebView view,String url){super.onPageFinished(view,url);webPageReady=true;view.evaluateJavascript("window.PhawTtsStatus&&window.PhawTtsStatus("+JSONObject.quote(burmeseTtsStatus)+")",null);if(offlineModelManager!=null&&!offlineModelManager.isModelDownloaded())view.evaluateJavascript("window.PhawOfflineStatus&&window.PhawOfflineStatus("+JSONObject.quote("Offline AI မော်ဒယ်ကို တစ်ကြိမ်ဒေါင်းလုဒ်လုပ်ရန် လိုအပ်သည်။")+ ")",null);runPendingNativeVoice();}@Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){Uri uri=request.getUrl();if(("phaw-ai.onrender.com".equalsIgnoreCase(uri.getHost())||"phaw-ai-v18-production.onrender.com".equalsIgnoreCase(uri.getHost())||"phaw-ai-v18-preview.onrender.com".equalsIgnoreCase(uri.getHost()))&&"https".equalsIgnoreCase(uri.getScheme()))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception ignored){}return true;}});
         webView.setWebChromeClient(new WebChromeClient(){@Override public void onPermissionRequest(PermissionRequest request){runOnUiThread(()->{boolean audio=false;for(String resource:request.getResources())if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource))audio=true;if(!audio){request.deny();return;}if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});}else{if(pendingMediaPermission!=null)pendingMediaPermission.deny();pendingMediaPermission=request;requestAudioPermission();}});}@Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){
             if(fileChooserCallback!=null)fileChooserCallback.onReceiveValue(null);fileChooserCallback=callback;
@@ -83,10 +98,49 @@ public class MainActivity extends Activity {
             try{startActivityForResult(Intent.createChooser(intent,"Phaw AI အတွက် ဖိုင်ရွေးပါ"),REQUEST_IMAGE);}catch(Exception e){fileChooserCallback=null;callback.onReceiveValue(null);return false;}return true;
         }});
         setContentView(webView);
+        if(runOfflineSmokeTest)offlineModelManager.downloadAndLoad();
+        else if(offlineModelManager.isModelDownloaded())offlineModelManager.downloadAndLoad();
+        if(runCloudTtsSmokeTest)runCloudTtsSmokeTest();
         if(savedInstanceState==null)webView.loadUrl(getString(R.string.phaw_web_url));else webView.restoreState(savedInstanceState);
         if(Build.VERSION.SDK_INT>=33)registerReceiver(screenResultReceiver,new IntentFilter(ScreenCaptureService.ACTION_RESULT),Context.RECEIVER_NOT_EXPORTED);else registerReceiver(screenResultReceiver,new IntentFilter(ScreenCaptureService.ACTION_RESULT));
         receiverRegistered=true;
         handleAction(getIntent());
+    }
+    private void runCloudTtsSmokeTest(){
+        network.execute(()->{
+            String[][] tests={{"my","မင်္ဂလာပါ။ Phaw AI အသံစမ်းသပ်မှု ဖြစ်ပါတယ်။","my-MM-NilarNeural"},{"en","Hello. This is the Phaw AI voice test.","en-US-JennyNeural"}};
+            for(String[] test:tests){
+                HttpURLConnection connection=null;
+                try{
+                    connection=(HttpURLConnection)new URL(API+"/").openConnection();
+                    connection.setRequestMethod("POST");
+                    connection.setConnectTimeout(20000);
+                    connection.setReadTimeout(45000);
+                    connection.setDoOutput(true);
+                    connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+                    JSONObject payload=new JSONObject();
+                    payload.put("action","speech:synthesize");
+                    payload.put("text",test[1]);
+                    payload.put("language",test[0]);
+                    byte[] request=payload.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    connection.getOutputStream().write(request);
+                    int code=connection.getResponseCode();
+                    String contentType=connection.getHeaderField("Content-Type");
+                    String voice=connection.getHeaderField("X-Phaw-Voice");
+                    InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
+                    byte[] audio=new byte[0];
+                    if(stream!=null)try(InputStream input=stream;ByteArrayOutputStream output=new ByteArrayOutputStream()){
+                        byte[] buffer=new byte[8192];int count;
+                        while((count=input.read(buffer))!=-1)output.write(buffer,0,count);
+                        audio=output.toByteArray();
+                    }
+                    boolean valid=code==200&&contentType!=null&&contentType.toLowerCase(Locale.ROOT).startsWith("audio/mpeg")&&test[2].equals(voice)&&audio.length>256;
+                    Log.i("PhawCloudTtsTest",(valid?"PASS:":"FAIL:")+test[0]+" HTTP="+code+" voice="+voice+" bytes="+audio.length+" contentType="+contentType);
+                }catch(Exception error){
+                    Log.e("PhawCloudTtsTest","FAIL:"+test[0]+" "+error.getMessage(),error);
+                }finally{if(connection!=null)connection.disconnect();}
+            }
+        });
     }
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleAction(intent);}
     private void handleAction(Intent intent){if(intent==null)return;String action=intent.getAction();if("com.phaw.ai.SHARE_SCREEN_ONCE".equals(action)){intent.setAction(null);startScreenShareConsent();}else if("com.phaw.ai.REQUEST_MIC_PERMISSION".equals(action)){intent.setAction(null);requestAudioPermission();}else if("com.phaw.ai.START_VOICE_CHAT".equals(action)){intent.setAction(null);startVoiceAfterLoad=true;runPendingNativeVoice();}}
