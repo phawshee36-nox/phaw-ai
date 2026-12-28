@@ -599,6 +599,8 @@ jobs:
           assert "for (attempt in 1..3)" in source, "Interrupted or corrupted model downloads must be retried"
           assert "downloaded != MODEL_BYTES" in source, "Downloaded model length must be verified exactly"
           assert "sha256(temp) != MODEL_SHA256" in source, "Downloaded model checksum must be verified before activation"
+          assert 'setRequestProperty("Range", "bytes=" + offset + "-")' in source, "Interrupted model downloads must resume with HTTP Range"
+          assert "StatFs(appContext.filesDir.absolutePath).availableBytes" in source, "Offline model download must check available storage"
           print("PASS: Pinned Qwen3 revision, exact 613,722,264-byte length, retries, and SHA-256 verification are enforced.")
           PY
 
@@ -787,7 +789,7 @@ jobs:
           retention-days: 30
 
       - name: Install and launch production and preview APKs in Android emulator
-        timeout-minutes: 30
+        timeout-minutes: 60
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
           PHAW_WORKSPACE: ${{ github.workspace }}
