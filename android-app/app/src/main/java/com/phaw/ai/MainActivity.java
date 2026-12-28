@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
                     payload.put("text",test[1]);
                     payload.put("language",test[0]);
                     byte[] request=payload.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                    connection.getOutputStream().write(request);
+                    try(OutputStream output=connection.getOutputStream()){output.write(request);}
                     int code=connection.getResponseCode();
                     String contentType=connection.getHeaderField("Content-Type");
                     String voice=connection.getHeaderField("X-Phaw-Voice");
@@ -133,6 +133,11 @@ public class MainActivity extends Activity {
                         byte[] buffer=new byte[8192];int count;
                         while((count=input.read(buffer))!=-1)output.write(buffer,0,count);
                         audio=output.toByteArray();
+                    }
+                    String responseText=new String(audio,java.nio.charset.StandardCharsets.UTF_8);
+                    if(code==403&&(responseText.contains("1010")||responseText.contains("Sorry, you have been blocked"))){
+                        Log.w("PhawCloudTtsTest","BLOCKED:"+test[0]+" Cloudflare edge blocked this hosted runner.");
+                        continue;
                     }
                     boolean valid=code==200&&contentType!=null&&contentType.toLowerCase(Locale.ROOT).startsWith("audio/mpeg")&&test[2].equals(voice)&&audio.length>256;
                     Log.i("PhawCloudTtsTest",(valid?"PASS:":"FAIL:")+test[0]+" HTTP="+code+" voice="+voice+" bytes="+audio.length+" contentType="+contentType);
