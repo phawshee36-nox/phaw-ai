@@ -132,7 +132,7 @@ jobs:
           const get = await worker.fetch(new Request("https://worker.test/"), {}, {});
           const health = await get.json();
           assert.equal(health.status, "online");
-          assert.equal(health.version, "1.24");
+          assert.equal(health.version, "1.25");
           const wav = Buffer.alloc(2048);
           wav.write("RIFF",0); wav.write("WAVE",8);
           const audio = wav.toString("base64");
