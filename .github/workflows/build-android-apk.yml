@@ -596,7 +596,7 @@ jobs:
           assert expected in source, "Offline Qwen3 SHA-256 does not match the published 614 MB model artifact"
           assert "MODEL_BYTES = 613_722_264L" in source, "Exact published model byte length is missing"
           assert "e6687177e00897731e7716267eebd4eba0dde7c2" in source, "Model URL must be pinned to the verified immutable revision"
-          assert "for (attempt in 1..3)" in source, "Interrupted or corrupted model downloads must be retried"
+          assert "for (attempt in 1..5)" in source, "Interrupted or corrupted model downloads must be retried five times"
           assert "downloaded != MODEL_BYTES" in source, "Downloaded model length must be verified exactly"
           assert "sha256(temp) != MODEL_SHA256" in source, "Downloaded model checksum must be verified before activation"
           assert 'setRequestProperty("Range", "bytes=" + offset + "-")' in source, "Interrupted model downloads must resume with HTTP Range"
