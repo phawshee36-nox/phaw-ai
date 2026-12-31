@@ -147,7 +147,7 @@ class OfflineModelManager(context: Context, private val listener: Listener) {
                         status("မော်ဒယ်ဖိုင် SHA-256 စစ်ဆေးနေသည်...")
                         if (sha256(temp) != MODEL_SHA256) {
                             temp.delete()
-                            throw IllegalStateException("Model SHA-256 verification failed; a clean download will be retried")
+                            throw IllegalStateException("Model SHA-256 verification failed (expected " + MODEL_SHA256 + ", got " + sha256(temp) + "); a clean download will be retried")
                         }
 
                         verified = true
@@ -273,7 +273,14 @@ class OfflineModelManager(context: Context, private val listener: Listener) {
             var count: Int
             while (input.read(buffer).also { count = it } != -1) digest.update(buffer, 0, count)
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        val hex = "0123456789abcdef"
+        val bytes = digest.digest()
+        val output = StringBuilder(bytes.size * 2)
+        for (byte in bytes) {
+            val value = byte.toInt() and 0xff
+            output.append(hex[value ushr 4]).append(hex[value and 0x0f])
+        }
+        return output.toString()
     }
 
     private fun status(message: String) {
