@@ -145,9 +145,15 @@ class OfflineModelManager(context: Context, private val listener: Listener) {
                         }
 
                         status("မော်ဒယ်ဖိုင် SHA-256 စစ်ဆေးနေသည်...")
-                        if (sha256(temp) != MODEL_SHA256) {
+                        val actualSha256 = sha256(temp)
+                        if (actualSha256 != MODEL_SHA256) {
+                            val actualBytes = temp.length()
                             temp.delete()
-                            throw IllegalStateException("Model SHA-256 verification failed (expected " + MODEL_SHA256 + ", got " + sha256(temp) + "); a clean download will be retried")
+                            throw IllegalStateException(
+                                "Model SHA-256 verification failed (expected " + MODEL_SHA256 +
+                                    ", got " + actualSha256 + ", bytes " + actualBytes +
+                                    "); a clean download will be retried"
+                            )
                         }
 
                         verified = true
