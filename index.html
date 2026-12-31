@@ -104,7 +104,14 @@
         <button class="icon-btn send" id="sendBtn" title="ပို့ရန်" aria-label="ပို့ရန်"><svg viewBox="0 0 24 24"><path d="m4 4 17 8-17 8 3-8-3-8Z"/><path d="M7 12h14"/></svg></button>
       </div>
       <div class="chat-tools">
-        
+        <label class="muted" for="aiModeSelect">AI လုပ်ဆောင်မှုပုံစံ</label>
+        <select class="btn secondary" id="aiModeSelect" aria-label="AI လုပ်ဆောင်မှုပုံစံ">
+          <option value="free">Free AI · အလိုအလျောက်</option>
+          <option value="research">Research · Grok ပုံစံ</option>
+          <option value="creative">Creative · Muse ပုံစံ</option>
+          <option value="agent">Personal Agent · Dots ပုံစံ</option>
+        </select>
+        <div class="muted" id="aiModeStatus" aria-live="polite">အခမဲ့ model များထဲမှ အလိုအလျောက်ရွေးချယ်မည်။</div>
         <button class="btn secondary" id="webSearchToggle" aria-pressed="false">Web Search: ပိတ်</button>
         <select class="btn secondary" id="voiceLanguageSelect" aria-label="အသံနားလည်မည့် ဘာသာစကား">
           <option value="auto">အသံဘာသာစကား · Auto</option>
@@ -281,6 +288,11 @@ const WORKER_URL='https://phaw-ai.phawshee903.workers.dev';
 const GOOGLE_CLIENT_ID='34450054365-i8k8as7it5p62it1t3tm8m7suieda1j6.apps.googleusercontent.com';
 const GOOGLE_SESSION_KEY='phaw-google-session-v1';
 let webSearchEnabled=localStorage.getItem('phaw-web-search-enabled')==='true';
+let aiMode=localStorage.getItem('phaw-ai-mode')||'free';
+const aiModeDescriptions={free:'အခမဲ့ model များထဲမှ အလိုအလျောက်ရွေးချယ်မည်။',research:'သုတေသနပုံစံ။ Web Search ဖွင့်ထားမှသာ အင်တာနက်ရင်းမြစ်များ ရှာမည်။',creative:'စာရေးခြင်း၊ အကြံဉာဏ်နှင့် ဖန်တီးမှုဆိုင်ရာ ကူညီမှု။ ပုံထုတ်လုပ်ခြင်း မပါဝင်သေးပါ။',agent:'ကိုယ်ပိုင် Agent ပုံစံ။ အလုပ်အစီအစဉ်ဆွဲပြီး ပြင်ပလုပ်ဆောင်ချက်မလုပ်မီ ခွင့်ပြုချက်တောင်းမည်။'};
+function updateAiMode(){const el=document.getElementById('aiModeSelect'),status=document.getElementById('aiModeStatus');if(el)el.value=aiMode;if(status)status.textContent=aiModeDescriptions[aiMode]||aiModeDescriptions.free;}
+const aiModeSelect=document.getElementById('aiModeSelect');
+if(aiModeSelect){if(!['free','research','creative','agent'].includes(aiMode))aiMode='free';updateAiMode();aiModeSelect.onchange=()=>{aiMode=aiModeSelect.value;localStorage.setItem('phaw-ai-mode',aiMode);updateAiMode()};}
 function updateWebSearchToggle(){const b=document.getElementById('webSearchToggle');if(b){b.textContent='Web Search: '+(webSearchEnabled?'ဖွင့်':'ပိတ်');b.setAttribute('aria-pressed',String(webSearchEnabled))}}
 document.getElementById('webSearchToggle').onclick=()=>{webSearchEnabled=!webSearchEnabled;localStorage.setItem('phaw-web-search-enabled',String(webSearchEnabled));updateWebSearchToggle()};
 const voiceLanguageSelect=document.getElementById('voiceLanguageSelect');
@@ -747,7 +759,7 @@ document.getElementById('sendBtn').onclick = async () => {
       const content=x.imageData?[{type:'text',text:textContent||'ဒီပုံကို ကြည့်ပြီး ရှင်းပြပါ။'},{type:'image_url',image_url:{url:x.imageData}}]:textContent;
       return {role:x.role==='bot'?'assistant':'user',content};
     });
-    const data=await workerPost({messages,context:assistantContext,searchQuery:webSearchEnabled&&!imageData?v:''});
+    const data=await workerPost({messages,context:assistantContext,mode:aiMode,searchQuery:webSearchEnabled&&!imageData?v:''});
     const answer=data.choices?.[0]?.message?.content;
     if(!answer)throw new Error('AI အဖြေမရရှိပါ');
     let answerText=Array.isArray(answer)?answer.map(x=>x.text||'').join('\n'):String(answer);
