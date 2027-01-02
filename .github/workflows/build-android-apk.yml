@@ -592,7 +592,7 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           source = Path("android-app/app/src/main/java/com/phaw/ai/OfflineModelManager.kt").read_text()
-          expected = "c5f39b419192678c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108"
+          expected = "c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108"
           assert expected in source, "Offline Qwen3 SHA-256 does not match the published 614 MB model artifact"
           assert "MODEL_BYTES = 613_722_264L" in source, "Exact published model byte length is missing"
           assert "e6687177e00897731e7716267eebd4eba0dde7c2" in source, "Model URL must be pinned to the verified immutable revision"
@@ -616,7 +616,7 @@ jobs:
               "LiteRT-LM Android runtime dependency": "com.google.ai.edge.litertlm:litertlm-android:0.18.0" in gradle,
               "Android minSdk 24 for LiteRT-LM": "minSdk 24" in gradle,
               "Qwen3 offline model source": "Qwen3-0.6B.litertlm" in kotlin,
-              "Model SHA-256 verification": "c5f39b419192678c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108" in kotlin,
+              "Model SHA-256 verification": "c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108" in kotlin,
               "Model downloaded outside APK": "appContext.filesDir" in kotlin and ".litertlm" in kotlin,
               "CPU local inference": "Backend.CPU()" in kotlin and "sendMessage(fullPrompt)" in kotlin,
               "Native offline bridge": "downloadOfflineModel" in activity and "sendOfflineMessage" in activity,
